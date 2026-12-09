@@ -26,6 +26,24 @@
     html, body { height: 100%; height: 100dvh; }
     input, textarea, select { -webkit-user-select: text; user-select: text; }
     main.overflow-y-auto { -webkit-overflow-scrolling: touch; }
+    .pos-card {
+      background-color: #1E293B;
+      border: 1px solid rgba(100, 116, 139, 0.45);
+    }
+    .pos-input {
+      background-color: #0B1222 !important;
+      border: 1.5px solid #475569 !important;
+      color: #F8FAFC !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+      transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    }
+    .pos-input::placeholder { color: #94A3B8; }
+    .pos-input:focus {
+      outline: none;
+      border-color: #F59E0B !important;
+      background-color: #0F172A !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   </style>
@@ -140,10 +158,13 @@
 
   <!-- Daily closeout view: local/synced orders, operational summary metrics, and daily expenses -->
   <main id="vista-corte" class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 pb-16 hidden space-y-3">
-    <div class="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 bg-brand-card p-2.5 rounded-xl border border-slate-700">
+    <div class="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 pos-card p-2.5 rounded-xl">
       <div class="min-w-0">
         <span class="text-[10px] uppercase text-slate-400 font-bold block">Jornada Activa (CDMX)</span>
-        <span id="label-fecha-operativa-hoy" class="text-sm font-black text-white font-mono">----</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="label-fecha-operativa-hoy" class="text-sm font-black text-white font-mono">----</span>
+          <span id="badge-estado-sync" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600/60">Local</span>
+        </div>
         <span id="badge-cancelaciones-pendientes" class="hidden text-[10px] text-red-400 font-bold block">0 bajas pendientes</span>
       </div>
       <button onclick="sincronizarConServidor()" id="btn-sync-servidor" class="shrink-0 px-3 py-2 sm:px-3.5 sm:py-2.5 bg-brand-accent text-slate-950 text-xs font-black rounded-xl shadow active:scale-95 transition">
@@ -172,14 +193,14 @@
     </div>
 
     <!-- Daily operational expenses (Salidas) block above the closeout records table -->
-    <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
+    <div class="pos-card p-3 rounded-xl space-y-2">
       <div class="flex justify-between items-center gap-2">
-        <span class="text-[11px] font-black uppercase text-brand-accent">Gastos del Día (Salidas)</span>
+        <span class="text-[11px] font-black uppercase text-brand-accent">💸 Gastos del Día (Salidas)</span>
         <span id="corte-total-gastos-dia" class="text-xs font-black text-red-400 shrink-0">$0.00</span>
       </div>
       <div class="flex gap-1.5">
-        <input type="text" id="corte-gasto-concepto" placeholder="Concepto (ej. Hielo, gas, tortillas)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
-        <input type="number" step="0.01" inputmode="decimal" id="corte-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-xs font-bold text-right text-white focus:outline-none focus:border-brand-accent">
+        <input type="text" id="corte-gasto-concepto" placeholder="Concepto (ej. Hielo, gas, tortillas)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
+        <input type="number" step="0.01" inputmode="decimal" id="corte-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 pos-input rounded-lg px-2 py-2 text-xs font-bold text-right">
         <button onclick="agregarGastoDiaDesde('corte')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
       </div>
       <div id="corte-lista-gastos-dia" class="space-y-1.5"></div>
@@ -230,16 +251,16 @@
     <div id="contenido-analitica-oro" class="space-y-3 hidden pb-6">
 
       <!-- 1. Period lookup (Day, Week, Month, Year) -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2.5">
-        <span class="text-[11px] font-black uppercase text-brand-accent block">1. Consultar Resumen por Fecha / Periodo</span>
+      <div class="pos-card p-3 rounded-xl space-y-2.5">
+        <span class="text-[11px] font-black uppercase text-brand-accent block">📅 1. Consultar Resumen por Fecha / Periodo</span>
         <div class="grid grid-cols-2 gap-2">
-          <select id="select-tipo-periodo" onchange="actualizarOpcionesPeriodo()" class="bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs font-bold text-white">
+          <select id="select-tipo-periodo" onchange="actualizarOpcionesPeriodo()" class="pos-input rounded-lg p-2 text-xs font-bold">
             <option value="DIA">Por Día Específico</option>
             <option value="SEMANA">Por Semana (Año-W)</option>
             <option value="MES">Por Mes (Año-Mes)</option>
             <option value="ANIO">Por Año</option>
           </select>
-          <select id="select-clave-periodo" onchange="mostrarResumenPeriodoSeleccionado()" class="bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs font-bold text-brand-accent"></select>
+          <select id="select-clave-periodo" onchange="mostrarResumenPeriodoSeleccionado()" class="pos-input rounded-lg p-2 text-xs font-bold !text-brand-accent"></select>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -262,76 +283,97 @@
         </div>
       </div>
 
-      <!-- 2. Top-selling products by unit volume (Period & Historical tabs) -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-        <div class="flex justify-between items-center gap-2">
-          <span class="text-[11px] font-black uppercase text-brand-accent">2. Productos Más Vendidos (Unidades)</span>
-          <div class="flex gap-1 shrink-0">
+      <!-- Collapsible chart accordions (rendered on demand when expanded) -->
+      <div class="pos-card rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleGraficaAcordeon('ana-productos')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+          <span class="text-[11px] font-black uppercase text-brand-accent">🌮 2. Productos Más Vendidos (Unidades)</span>
+          <span id="chev-ana-productos" class="text-xs font-black text-slate-400">▸</span>
+        </button>
+        <div id="panel-graf-ana-productos" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+          <div class="flex justify-end gap-1">
             <button onclick="cambiarTabProductos('analitica', 'periodo')" id="btn-prod-ana-periodo" class="px-2 py-1 text-[10px] font-black rounded bg-brand-accent text-slate-950">Del Periodo</button>
             <button onclick="cambiarTabProductos('analitica', 'historico')" id="btn-prod-ana-historico" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-800 text-slate-300">Histórico</button>
           </div>
-        </div>
-        <div class="relative w-full h-48">
-          <canvas id="canvas-productos-top"></canvas>
-        </div>
-        <p id="info-kilos-analitica" class="text-[10px] text-slate-400 text-right"></p>
-      </div>
-
-      <!-- 3. Average daily sales by weekday (Monday to Sunday) -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-        <span class="text-[11px] font-black uppercase text-brand-accent block">3. Promedio de Venta por Día de la Semana</span>
-        <div class="relative w-full h-48">
-          <canvas id="canvas-dia-semana"></canvas>
+          <div class="relative w-full h-48">
+            <canvas id="canvas-productos-top"></canvas>
+          </div>
+          <p id="info-kilos-analitica" class="text-[10px] text-slate-400 text-right"></p>
         </div>
       </div>
 
-      <!-- 4. Weekly and monthly historical revenue trend -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-        <div class="flex justify-between items-center">
-          <span class="text-[11px] font-black uppercase text-brand-accent">4. Evolución Semanal y Mensual</span>
-          <div class="flex gap-1">
+      <div class="pos-card rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleGraficaAcordeon('ana-dia-semana')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+          <span class="text-[11px] font-black uppercase text-brand-accent">📊 3. Promedio de Venta por Día de la Semana</span>
+          <span id="chev-ana-dia-semana" class="text-xs font-black text-slate-400">▸</span>
+        </button>
+        <div id="panel-graf-ana-dia-semana" class="hidden px-3 pb-3 border-t border-slate-700/60 pt-2.5">
+          <div class="relative w-full h-48">
+            <canvas id="canvas-dia-semana"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="pos-card rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleGraficaAcordeon('ana-evolucion')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+          <span class="text-[11px] font-black uppercase text-brand-accent">📈 4. Evolución Semanal y Mensual</span>
+          <span id="chev-ana-evolucion" class="text-xs font-black text-slate-400">▸</span>
+        </button>
+        <div id="panel-graf-ana-evolucion" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+          <div class="flex justify-end gap-1">
             <button onclick="renderizarGraficaPeriodo('SEMANAL')" id="btn-graf-sem" class="px-2 py-1 text-[10px] font-black rounded bg-brand-accent text-slate-950">Semanal</button>
             <button onclick="renderizarGraficaPeriodo('MENSUAL')" id="btn-graf-men" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-800 text-slate-300">Mensual</button>
           </div>
-        </div>
-        <div class="relative w-full h-52">
-          <canvas id="canvas-ventas-periodo"></canvas>
-        </div>
-      </div>
-
-      <!-- 5. Hourly diner distribution by weekday -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-        <div class="flex justify-between items-center gap-2">
-          <span class="text-[11px] font-black uppercase text-brand-accent">5. Comensales por Hora del Día</span>
-          <select id="select-dia-horario" onchange="renderizarGraficaHorarioComensales()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white"></select>
-        </div>
-        <div class="relative w-full h-48">
-          <canvas id="canvas-horario-comensales"></canvas>
+          <div class="relative w-full h-52">
+            <canvas id="canvas-ventas-periodo"></canvas>
+          </div>
         </div>
       </div>
 
-      <!-- 6. Historical meat cut demand (for future ingredient procurement) -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-        <div class="flex justify-between items-center gap-2">
-          <span class="text-[11px] font-black uppercase text-brand-accent">6. Demanda Histórica por Tipo de Carne</span>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">Histórico • Insumos</span>
+      <div class="pos-card rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleGraficaAcordeon('ana-horario')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+          <span class="text-[11px] font-black uppercase text-brand-accent">🕒 5. Comensales por Hora del Día</span>
+          <span id="chev-ana-horario" class="text-xs font-black text-slate-400">▸</span>
+        </button>
+        <div id="panel-graf-ana-horario" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+          <div class="flex justify-end">
+            <select id="select-dia-horario" onchange="renderizarGraficaHorarioComensales()" class="pos-input rounded-lg px-2 py-1 text-xs font-bold"></select>
+          </div>
+          <div class="relative w-full h-48">
+            <canvas id="canvas-horario-comensales"></canvas>
+          </div>
         </div>
-        <div class="relative w-full h-56">
-          <canvas id="canvas-carnes-historico"></canvas>
-        </div>
-        <p id="info-carnes-analitica" class="text-[10px] text-slate-400 text-right"></p>
       </div>
 
-      <!-- 7. Historical soft drink demand by flavor -->
-      <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-        <div class="flex justify-between items-center gap-2">
-          <span class="text-[11px] font-black uppercase text-brand-accent">7. Demanda Histórica de Refrescos</span>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">Histórico • Sabores</span>
+      <div class="pos-card rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleGraficaAcordeon('ana-carnes')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+          <span class="text-[11px] font-black uppercase text-brand-accent">🥩 6. Demanda Histórica por Tipo de Carne</span>
+          <span id="chev-ana-carnes" class="text-xs font-black text-slate-400">▸</span>
+        </button>
+        <div id="panel-graf-ana-carnes" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+          <div class="flex justify-end">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Histórico • Insumos</span>
+          </div>
+          <div class="relative w-full h-56">
+            <canvas id="canvas-carnes-historico"></canvas>
+          </div>
+          <p id="info-carnes-analitica" class="text-[10px] text-slate-400 text-right"></p>
         </div>
-        <div class="relative w-full h-44">
-          <canvas id="canvas-refrescos-historico"></canvas>
+      </div>
+
+      <div class="pos-card rounded-xl overflow-hidden">
+        <button type="button" onclick="toggleGraficaAcordeon('ana-refrescos')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+          <span class="text-[11px] font-black uppercase text-brand-accent">🥤 7. Demanda Histórica de Refrescos</span>
+          <span id="chev-ana-refrescos" class="text-xs font-black text-slate-400">▸</span>
+        </button>
+        <div id="panel-graf-ana-refrescos" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+          <div class="flex justify-end">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Histórico • Sabores</span>
+          </div>
+          <div class="relative w-full h-44">
+            <canvas id="canvas-refrescos-historico"></canvas>
+          </div>
+          <p id="info-refrescos-analitica" class="text-[10px] text-slate-400 text-right"></p>
         </div>
-        <p id="info-refrescos-analitica" class="text-[10px] text-slate-400 text-right"></p>
       </div>
 
     </div>
@@ -339,15 +381,15 @@
 
   <!-- Admin accounting view: global period controls, summary synthesis, Entradas and Salidas -->
   <main id="vista-contaduria" class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 pb-10 hidden space-y-3">
-    <div class="bg-brand-card p-3 rounded-xl border border-slate-700 flex items-center gap-2 shrink-0">
+    <div class="pos-card p-3 rounded-xl flex items-center gap-2 shrink-0">
       <div class="grid grid-cols-2 gap-1.5 flex-1 min-w-0">
-        <select id="cont-select-tipo-periodo" onchange="actualizarOpcionesPeriodoContaduria()" class="bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs font-bold text-white min-w-0">
+        <select id="cont-select-tipo-periodo" onchange="actualizarOpcionesPeriodoContaduria()" class="pos-input rounded-lg p-2 text-xs font-bold min-w-0">
           <option value="DIA">Por Día Específico</option>
           <option value="SEMANA">Por Semana (Año-W)</option>
           <option value="MES">Por Mes (Año-Mes)</option>
           <option value="ANIO">Por Año</option>
         </select>
-        <select id="cont-select-clave-periodo" onchange="alCambiarPeriodoContaduria()" class="bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs font-bold text-brand-accent min-w-0"></select>
+        <select id="cont-select-clave-periodo" onchange="alCambiarPeriodoContaduria()" class="pos-input rounded-lg p-2 text-xs font-bold !text-brand-accent min-w-0"></select>
       </div>
       <button onclick="descargarAnaliticaServidor()" id="btn-cont-sync" class="px-3 py-2 bg-brand-accent text-slate-950 rounded-xl text-xs font-black shadow shrink-0 active:scale-95 transition">
         🔄 Actualizar
@@ -407,10 +449,10 @@
         </div>
 
         <div id="cont-contenido-entradas" class="space-y-3 hidden">
-          <!-- 1. Period summary KPIs (driven by top selectors) -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
+          <!-- 1. Period summary KPIs (always visible) -->
+          <div class="pos-card p-3 rounded-xl space-y-2">
             <div class="flex justify-between items-center gap-2">
-              <span class="text-[11px] font-black uppercase text-brand-accent">1. Resumen del Periodo</span>
+              <span class="text-[11px] font-black uppercase text-brand-accent">📅 1. Resumen del Periodo</span>
               <span id="cont-badge-local-hoy" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Hoy local: $0.00</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -433,144 +475,134 @@
             </div>
           </div>
 
-          <!-- 2. Top-selling products (Period & Historical tabs) -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-            <div class="flex justify-between items-center gap-2">
-              <span class="text-[11px] font-black uppercase text-brand-accent">2. Productos Más Vendidos (Unidades)</span>
-              <div class="flex gap-1 shrink-0">
+          <!-- Collapsible accounting Entradas chart accordions -->
+          <div class="pos-card rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGraficaAcordeon('cont-productos')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+              <span class="text-[11px] font-black uppercase text-brand-accent">🌮 2. Productos Más Vendidos (Unidades)</span>
+              <span id="chev-cont-productos" class="text-xs font-black text-slate-400">▸</span>
+            </button>
+            <div id="panel-graf-cont-productos" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+              <div class="flex justify-end gap-1">
                 <button onclick="cambiarTabProductos('contaduria', 'periodo')" id="btn-prod-cont-periodo" class="px-2 py-1 text-[10px] font-black rounded bg-brand-accent text-slate-950">Del Periodo</button>
                 <button onclick="cambiarTabProductos('contaduria', 'historico')" id="btn-prod-cont-historico" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-800 text-slate-300">Histórico</button>
               </div>
-            </div>
-            <div class="relative w-full h-44">
-              <canvas id="canvas-cont-productos-top"></canvas>
-            </div>
-            <p id="info-kilos-contaduria" class="text-[10px] text-slate-400 text-right"></p>
-          </div>
-
-          <!-- 3. Average daily sales by weekday -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-            <span class="text-[11px] font-black uppercase text-brand-accent block">3. Promedio de Venta por Día de la Semana</span>
-            <div class="relative w-full h-40">
-              <canvas id="canvas-cont-dia-semana"></canvas>
+              <div class="relative w-full h-44">
+                <canvas id="canvas-cont-productos-top"></canvas>
+              </div>
+              <p id="info-kilos-contaduria" class="text-[10px] text-slate-400 text-right"></p>
             </div>
           </div>
 
-          <!-- 4. Weekly and monthly revenue trend -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="text-[11px] font-black uppercase text-brand-accent">4. Evolución Semanal y Mensual</span>
-              <div class="flex gap-1">
+          <div class="pos-card rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGraficaAcordeon('cont-dia-semana')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+              <span class="text-[11px] font-black uppercase text-brand-accent">📊 3. Promedio de Venta por Día de la Semana</span>
+              <span id="chev-cont-dia-semana" class="text-xs font-black text-slate-400">▸</span>
+            </button>
+            <div id="panel-graf-cont-dia-semana" class="hidden px-3 pb-3 border-t border-slate-700/60 pt-2.5">
+              <div class="relative w-full h-40">
+                <canvas id="canvas-cont-dia-semana"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="pos-card rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGraficaAcordeon('cont-evolucion')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+              <span class="text-[11px] font-black uppercase text-brand-accent">📈 4. Evolución Semanal y Mensual</span>
+              <span id="chev-cont-evolucion" class="text-xs font-black text-slate-400">▸</span>
+            </button>
+            <div id="panel-graf-cont-evolucion" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+              <div class="flex justify-end gap-1">
                 <button onclick="renderizarGraficaPeriodoContaduria('SEMANAL')" id="btn-cont-graf-sem" class="px-2 py-1 text-[10px] font-black rounded bg-brand-accent text-slate-950">Semanal</button>
                 <button onclick="renderizarGraficaPeriodoContaduria('MENSUAL')" id="btn-cont-graf-men" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-800 text-slate-300">Mensual</button>
               </div>
-            </div>
-            <div class="relative w-full h-44">
-              <canvas id="canvas-cont-ventas-periodo"></canvas>
-            </div>
-          </div>
-
-          <!-- 5. Hourly diner distribution -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-            <div class="flex justify-between items-center gap-2">
-              <span class="text-[11px] font-black uppercase text-brand-accent">5. Comensales por Hora del Día</span>
-              <select id="cont-select-dia-horario" onchange="renderizarGraficaHorarioContaduria()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white"></select>
-            </div>
-            <div class="relative w-full h-40">
-              <canvas id="canvas-cont-horario-comensales"></canvas>
+              <div class="relative w-full h-44">
+                <canvas id="canvas-cont-ventas-periodo"></canvas>
+              </div>
             </div>
           </div>
 
-          <!-- 6. Historical meat cut demand (Admin Entradas) -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-            <div class="flex justify-between items-center gap-2">
-              <span class="text-[11px] font-black uppercase text-brand-accent">6. Demanda Histórica por Tipo de Carne</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">Histórico • Insumos</span>
+          <div class="pos-card rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGraficaAcordeon('cont-horario')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+              <span class="text-[11px] font-black uppercase text-brand-accent">🕒 5. Comensales por Hora del Día</span>
+              <span id="chev-cont-horario" class="text-xs font-black text-slate-400">▸</span>
+            </button>
+            <div id="panel-graf-cont-horario" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+              <div class="flex justify-end">
+                <select id="cont-select-dia-horario" onchange="renderizarGraficaHorarioContaduria()" class="pos-input rounded-lg px-2 py-1 text-xs font-bold"></select>
+              </div>
+              <div class="relative w-full h-40">
+                <canvas id="canvas-cont-horario-comensales"></canvas>
+              </div>
             </div>
-            <div class="relative w-full h-56">
-              <canvas id="canvas-cont-carnes-historico"></canvas>
-            </div>
-            <p id="info-carnes-contaduria" class="text-[10px] text-slate-400 text-right"></p>
           </div>
 
-          <!-- 7. Historical soft drink demand (Admin Entradas) -->
-          <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
-            <div class="flex justify-between items-center gap-2">
-              <span class="text-[11px] font-black uppercase text-brand-accent">7. Demanda Histórica de Refrescos</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">Histórico • Sabores</span>
+          <div class="pos-card rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGraficaAcordeon('cont-carnes')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+              <span class="text-[11px] font-black uppercase text-brand-accent">🥩 6. Demanda Histórica por Tipo de Carne</span>
+              <span id="chev-cont-carnes" class="text-xs font-black text-slate-400">▸</span>
+            </button>
+            <div id="panel-graf-cont-carnes" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+              <div class="flex justify-end">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Histórico • Insumos</span>
+              </div>
+              <div class="relative w-full h-56">
+                <canvas id="canvas-cont-carnes-historico"></canvas>
+              </div>
+              <p id="info-carnes-contaduria" class="text-[10px] text-slate-400 text-right"></p>
             </div>
-            <div class="relative w-full h-44">
-              <canvas id="canvas-cont-refrescos-historico"></canvas>
+          </div>
+
+          <div class="pos-card rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleGraficaAcordeon('cont-refrescos')" class="w-full p-3 flex justify-between items-center text-left hover:bg-slate-800/60 transition">
+              <span class="text-[11px] font-black uppercase text-brand-accent">🥤 7. Demanda Histórica de Refrescos</span>
+              <span id="chev-cont-refrescos" class="text-xs font-black text-slate-400">▸</span>
+            </button>
+            <div id="panel-graf-cont-refrescos" class="hidden px-3 pb-3 space-y-2 border-t border-slate-700/60 pt-2.5">
+              <div class="flex justify-end">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Histórico • Sabores</span>
+              </div>
+              <div class="relative w-full h-44">
+                <canvas id="canvas-cont-refrescos-historico"></canvas>
+              </div>
+              <p id="info-refrescos-contaduria" class="text-[10px] text-slate-400 text-right"></p>
             </div>
-            <p id="info-refrescos-contaduria" class="text-[10px] text-slate-400 text-right"></p>
           </div>
         </div>
       </section>
 
-      <!-- SALIDAS SECTION: 1) Gastos del Día, 2) Gastos Fijos (Sueldo + Renta), 3) Inversión Semanal Insumos -->
+      <!-- SALIDAS SECTION: 1) Gastos del Día, 2) Gastos Fijos (3 Tabs), 3) Inversión Semanal Insumos -->
       <section id="panel-cont-salidas" class="space-y-3 hidden">
 
         <!-- 1. Daily Variable Expenses (Gastos del Día) -->
-        <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
+        <div class="pos-card p-3 rounded-xl space-y-2">
           <div class="flex justify-between items-center">
-            <span class="text-[11px] font-black uppercase text-brand-accent">1. Gastos del Día</span>
+            <span class="text-[11px] font-black uppercase text-brand-accent">💸 1. Gastos del Día</span>
             <span id="subtotal-gastos-dia" class="text-xs font-black text-red-300">$0.00</span>
           </div>
           <p id="salidas-gasto-dia-nota" class="text-[10px] text-slate-400">Gastos variables del día; sincronizados con Cierre Hoy y el servidor.</p>
           <div id="salidas-gasto-dia-form" class="flex gap-1.5">
-            <input type="text" id="salidas-gasto-concepto" placeholder="Concepto (ej. Gas, hielo, tortillas)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
-            <input type="number" step="0.01" id="salidas-gasto-monto" placeholder="$" class="w-24 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-bold text-right text-white focus:outline-none focus:border-brand-accent">
-            <button onclick="agregarGastoDiaDesde('salidas')" class="px-3 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+            <input type="text" id="salidas-gasto-concepto" placeholder="Concepto (ej. Gas, hielo, tortillas)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
+            <input type="number" step="0.01" inputmode="decimal" id="salidas-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 pos-input rounded-lg px-2 py-2 text-xs font-bold text-right">
+            <button onclick="agregarGastoDiaDesde('salidas')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
           </div>
           <div id="lista-gastos-dia-salidas" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
         </div>
 
-        <!-- 2. Fixed Expenses (Sueldo Empleado + Renta Local) -->
-        <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-3">
-          <div class="flex justify-between items-center">
-            <span class="text-[11px] font-black uppercase text-brand-accent">2. Gastos Fijos</span>
+        <!-- 2. Modular Fixed Expenses (Rentas / Sueldos / Suscripciones tabs) -->
+        <div class="pos-card p-3 rounded-xl space-y-3">
+          <div class="flex justify-between items-center gap-2">
+            <span class="text-[11px] font-black uppercase text-brand-accent">📌 2. Gastos Fijos</span>
             <span id="subtotal-gastos-fijos-prov" class="text-xs font-black text-sky-300">$0.00</span>
           </div>
 
-          <!-- Fixed Item A: Employee Salary (3 fields: unit count, time unit, amount) -->
-          <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-2">
-            <span class="text-xs font-bold text-white block">Sueldo Empleado</span>
-            <div class="grid grid-cols-3 gap-1.5">
-              <div>
-                <label for="input-sueldo-frecuencia" class="text-[9px] text-slate-400 uppercase block mb-0.5">Cada</label>
-                <input type="number" min="1" step="1" id="input-sueldo-frecuencia" oninput="alEditarGastosFijosLocal()" value="3" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-black text-center text-white focus:outline-none focus:border-brand-accent">
-              </div>
-              <div>
-                <label for="select-sueldo-unidad" class="text-[9px] text-slate-400 uppercase block mb-0.5">Unidad</label>
-                <select id="select-sueldo-unidad" onchange="alEditarGastosFijosLocal()" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-brand-accent">
-                  <option value="dias">Días</option>
-                  <option value="semanas">Semanas</option>
-                  <option value="meses">Meses</option>
-                </select>
-              </div>
-              <div>
-                <label for="input-sueldo-monto" class="text-[9px] text-slate-400 uppercase block mb-0.5">Monto ($)</label>
-                <input type="number" step="0.01" id="input-sueldo-monto" oninput="alEditarGastosFijosLocal()" value="0" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-black text-right text-emerald-400 focus:outline-none focus:border-brand-accent">
-              </div>
-            </div>
-            <p id="nota-ahorro-sueldo" class="text-[10px] text-sky-300 font-semibold"></p>
+          <div class="grid grid-cols-3 gap-1.5" id="tabs-gastos-fijos">
+            <button type="button" onclick="cambiarTabGastosFijos('rentas')" id="btn-fijo-tab-rentas" class="py-2 px-1.5 rounded-lg text-[11px] font-black bg-brand-accent text-slate-950 transition truncate">🏠 Rentas</button>
+            <button type="button" onclick="cambiarTabGastosFijos('sueldos')" id="btn-fijo-tab-sueldos" class="py-2 px-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 transition truncate">👷 Sueldos</button>
+            <button type="button" onclick="cambiarTabGastosFijos('suscripciones')" id="btn-fijo-tab-suscripciones" class="py-2 px-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 transition truncate">🔄 Suscripciones</button>
           </div>
 
-          <!-- Fixed Item B: Local Rent (2 fields: exact day of month + amount) -->
-          <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-2">
-            <span class="text-xs font-bold text-white block">Renta del Local (Mensual)</span>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label for="input-renta-dia-mes" class="text-[9px] text-slate-400 uppercase block mb-0.5">Día de pago (1-31)</label>
-                <input type="number" min="1" max="31" step="1" id="input-renta-dia-mes" oninput="alEditarGastosFijosLocal()" value="1" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-black text-center text-white focus:outline-none focus:border-brand-accent">
-              </div>
-              <div>
-                <label for="input-renta-monto" class="text-[9px] text-slate-400 uppercase block mb-0.5">Monto ($)</label>
-                <input type="number" step="0.01" id="input-renta-monto" oninput="alEditarGastosFijosLocal()" value="0" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-black text-right text-emerald-400 focus:outline-none focus:border-brand-accent">
-              </div>
-            </div>
-            <p id="nota-ahorro-renta" class="text-[10px] text-sky-300 font-semibold"></p>
-          </div>
+          <!-- Active category form & item list rendered dynamically -->
+          <div id="panel-fijos-activo" class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-700/70 space-y-2.5"></div>
 
           <button onclick="guardarGastosFijosServidor()" id="btn-guardar-fijos" class="w-full py-2.5 bg-brand-accent text-slate-950 font-black rounded-xl text-xs shadow active:scale-95 transition">
             💾 Guardar Gastos Fijos
@@ -578,18 +610,18 @@
         </div>
 
         <!-- 3. Weekly Supply Investment (Inversión de Insumos) -->
-        <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2.5">
+        <div class="pos-card p-3 rounded-xl space-y-2.5">
           <div class="flex justify-between items-center">
-            <span class="text-[11px] font-black uppercase text-brand-accent">3. Inversión de Insumos</span>
+            <span class="text-[11px] font-black uppercase text-brand-accent">🛒 3. Inversión de Insumos</span>
             <span id="subtotal-inversion-insumos" class="text-xs font-black text-amber-300">$0.00</span>
           </div>
 
           <div class="flex items-center gap-1.5">
             <div class="flex-1 min-w-0">
               <label for="input-insumo-fecha" class="text-[9px] text-slate-400 uppercase block mb-0.5">Fecha de lista semanal</label>
-              <input type="date" id="input-insumo-fecha" onchange="cambiarFechaListaInsumos()" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-brand-accent">
+              <input type="date" id="input-insumo-fecha" onchange="cambiarFechaListaInsumos()" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-bold">
             </div>
-            <button onclick="nuevaListaInsumos()" class="mt-3.5 px-2.5 py-2 bg-slate-800 text-slate-200 border border-slate-700 rounded-lg text-[11px] font-bold shrink-0 active:scale-95">
+            <button onclick="nuevaListaInsumos()" class="mt-3.5 px-2.5 py-2 bg-slate-800 text-slate-200 border border-slate-600 rounded-lg text-[11px] font-bold shrink-0 active:scale-95">
               Nueva Lista
             </button>
             <button onclick="guardarListaInsumosServidor()" id="btn-guardar-insumos" class="mt-3.5 px-2.5 py-2 bg-emerald-500 text-slate-950 rounded-lg text-[11px] font-black shrink-0 active:scale-95">
@@ -598,9 +630,9 @@
           </div>
 
           <div class="flex gap-1.5">
-            <input type="text" id="input-insumo-concepto" placeholder="Insumo (ej. Carne, manteca, refrescos)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
-            <input type="number" step="0.01" id="input-insumo-monto" placeholder="$" class="w-24 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-bold text-right text-white focus:outline-none focus:border-brand-accent">
-            <button onclick="agregarItemInsumoLocal()" class="px-3 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+            <input type="text" id="input-insumo-concepto" placeholder="Insumo (ej. Carne, manteca, refrescos)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
+            <input type="number" step="0.01" inputmode="decimal" id="input-insumo-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 pos-input rounded-lg px-2 py-2 text-xs font-bold text-right">
+            <button onclick="agregarItemInsumoLocal()" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
           </div>
           <div id="lista-inversion-insumos" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
         </div>
@@ -628,7 +660,7 @@
 
         <div class="grid grid-cols-4 gap-2 items-center w-full">
           <button onclick="sumarKilosModal(-1)" class="col-span-1 h-11 bg-slate-800 rounded-xl font-black text-base text-brand-accent border border-slate-700 active:scale-95 flex items-center justify-center">-1</button>
-          <input type="number" step="0.25" id="input-kilos-modal" oninput="recalcularDesdeKilosModal()" class="col-span-2 w-full min-w-0 bg-slate-950 border border-slate-700 rounded-xl h-11 text-center font-black text-xl text-white focus:outline-none focus:border-brand-accent" value="1">
+          <input type="number" step="0.25" id="input-kilos-modal" oninput="recalcularDesdeKilosModal()" class="col-span-2 w-full min-w-0 pos-input rounded-xl h-11 text-center font-black text-xl" value="1">
           <button onclick="sumarKilosModal(1)" class="col-span-1 h-11 bg-slate-800 rounded-xl font-black text-base text-brand-accent border border-slate-700 active:scale-95 flex items-center justify-center">+1</button>
         </div>
 
@@ -647,7 +679,7 @@
 
       <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2 w-full">
         <span class="text-xs text-slate-300 font-bold shrink-0">Total a cobrar ($):</span>
-        <input type="number" id="input-pesos-carnitas-modal" oninput="recalcularDesdePesosModal()" class="w-28 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-right font-black text-lg text-emerald-400 focus:outline-none focus:border-brand-accent" value="340">
+        <input type="number" id="input-pesos-carnitas-modal" oninput="recalcularDesdePesosModal()" class="w-28 min-w-0 pos-input rounded-xl px-2.5 py-1.5 text-right font-black text-lg !text-emerald-400" value="340">
       </div>
 
       <div id="kilo-bloque-carnes" class="hidden space-y-2 border-t border-slate-700 pt-2.5">
@@ -674,7 +706,8 @@
         <button type="button" onclick="cerrarModalPersonalizarItem()" class="text-slate-400 font-bold text-lg px-1 leading-none">✕</button>
       </div>
 
-      <div id="pers-header-refresco" class="hidden justify-end -mb-2">
+      <div id="pers-header-refresco" class="hidden justify-between items-center border-b border-slate-700 pb-2">
+        <h3 class="font-black text-sm text-brand-accent">🥤 Personalizar Refrescos</h3>
         <button type="button" onclick="cerrarModalPersonalizarItem()" class="text-slate-400 font-bold text-lg px-1 leading-none">✕</button>
       </div>
 
@@ -744,7 +777,7 @@
 
       <div>
         <label class="text-xs text-slate-300 font-bold block mb-1">Efectivo Recibido ($):</label>
-        <input type="number" id="input-efectivo-recibido" oninput="calcularCambioEnVivo()" class="w-full min-w-0 bg-slate-900 border border-slate-600 rounded-xl p-2.5 text-lg font-black text-white focus:outline-none focus:border-brand-accent">
+        <input type="number" id="input-efectivo-recibido" oninput="calcularCambioEnVivo()" class="w-full min-w-0 pos-input rounded-xl p-2.5 text-lg font-black">
       </div>
 
       <div class="bg-slate-900/90 p-3 rounded-xl flex justify-between items-center border border-slate-800">
@@ -772,7 +805,7 @@
         </label>
         <div class="grid grid-cols-4 gap-2 items-center w-full">
           <button type="button" onclick="ajustarComensalesVerificacion(-1)" class="col-span-1 h-11 bg-slate-800 rounded-xl font-black text-xl text-brand-accent border border-slate-700 active:scale-95 flex items-center justify-center">-</button>
-          <input type="number" min="1" step="1" inputmode="numeric" id="input-verificar-comensales" value="1" class="col-span-2 w-full min-w-0 bg-slate-950 border border-slate-700 rounded-xl h-11 text-center font-black text-xl text-white focus:outline-none focus:border-brand-accent">
+          <input type="number" min="1" step="1" inputmode="numeric" id="input-verificar-comensales" value="1" class="col-span-2 w-full min-w-0 pos-input rounded-xl h-11 text-center font-black text-xl">
           <button type="button" onclick="ajustarComensalesVerificacion(1)" class="col-span-1 h-11 bg-slate-800 rounded-xl font-black text-xl text-brand-accent border border-slate-700 active:scale-95 flex items-center justify-center">+</button>
         </div>
       </div>
@@ -850,7 +883,7 @@
 
       <div>
         <label for="input-admin-password" class="text-xs text-slate-300 font-bold block mb-1">Contraseña de Administrador:</label>
-        <input type="password" id="input-admin-password" onkeydown="if(event.key==='Enter') validarAccesoAdmin()" placeholder="Ingresa tu contraseña" class="w-full min-w-0 bg-slate-900 border border-slate-600 rounded-xl p-2.5 text-sm font-bold text-white focus:outline-none focus:border-brand-accent">
+        <input type="password" id="input-admin-password" onkeydown="if(event.key==='Enter') validarAccesoAdmin()" placeholder="Ingresa tu contraseña" class="w-full min-w-0 pos-input rounded-xl p-2.5 text-sm font-bold">
         <p id="admin-login-error" class="hidden text-[11px] text-red-400 font-bold mt-1.5"></p>
       </div>
 
@@ -918,7 +951,6 @@
         hora_corta: `${h}:${p.minute}`,
         hora_num: parseInt(h, 10),
         minuto_num: parseInt(p.minute, 10),
-        es_jueves: p.weekday === 'Thu',
         iso_cdmx: `${fecha}T${h}:${p.minute}:${p.second}.${ms}-06:00`
       };
     }
@@ -990,6 +1022,14 @@
       contaduria_gastos_fijos: null,
       contaduria_gastos_diarios: null,
       contaduria_inversion_insumos: null
+    });
+    db.version(5).stores({
+      mesas_activas: "mesa_id",
+      ordenes: "orden_id, fecha_operativa, fecha_cierre, sync_status, ghost_sent",
+      cancelaciones_pendientes: "orden_id, fecha_operativa, ghost_sent",
+      cola_envios_pendientes: "batch_id, fecha_operativa, creado_en, proximo_reintento_en",
+      gastos_dia_locales: "gasto_id, fecha_operativa, sync_status, ghost_sent",
+      gastos_dia_eliminados_pendientes: "gasto_id, fecha_operativa, ghost_sent"
     });
 
     const UBICACIONES_MAPA = [
@@ -1072,7 +1112,7 @@
 
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
-        if (k && k.startsWith("jarocho_ghost_slot_") && !k.startsWith(`jarocho_ghost_slot_${hoyCDMX}_`)) {
+        if (k && k.startsWith("jarocho_ghost_slot_")) {
           localStorage.removeItem(k);
         }
       }
@@ -1090,14 +1130,29 @@
       actualizarEstadoAdminUI();
       await verificarCambioDeDiaAutomatico();
 
+      // Continuous lifecycle hooks so mobile backgrounding or offline recovery never drops batches
+      window.addEventListener("online", () => {
+        ejecutarSyncSilencioso("online");
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          ejecutarSyncSilencioso("background", { keepalive: true });
+        } else {
+          ejecutarSyncSilencioso("resume");
+        }
+      });
+      window.addEventListener("pagehide", () => {
+        ejecutarSyncSilencioso("pagehide", { keepalive: true });
+      });
+
       setInterval(async () => {
         if (obtenerTiempoCDMX().fecha_operativa !== fechaOperativaActiva) {
           await verificarCambioDeDiaAutomatico();
           renderizarTodo();
           if (!document.getElementById("vista-corte").classList.contains("hidden")) cargarCorteDelDia();
         }
-        await verificarEnvioFantasma();
-      }, 30000);
+        await ejecutarSyncSilencioso("interval");
+      }, 60000);
 
       for (const ub of UBICACIONES_MAPA) {
         const guardada = await db.mesas_activas.get(ub.id);
@@ -1107,7 +1162,8 @@
       }
       renderizarCatalogo();
       renderizarTodo();
-      await verificarEnvioFantasma();
+      await actualizarBadgeSyncCorte();
+      await ejecutarSyncSilencioso("startup");
     }
 
     // Floor map rendering, catalog management, and active order state
@@ -1175,14 +1231,17 @@
         const card = document.createElement("div");
         card.setAttribute("role", "button");
         card.setAttribute("tabindex", "0");
-        const spanClass = idx === 4 ? "col-span-2 bg-amber-500/10 border-amber-500/60" : "bg-brand-card border-slate-700";
-        card.className = `${spanClass} border active:border-brand-accent px-3 py-2 rounded-xl flex justify-between items-center gap-2 text-left shadow active:scale-95 transition cursor-pointer select-none`;
+        const spanClass = idx === 4 ? "col-span-2 bg-amber-500/15 border-amber-500/70" : "bg-brand-card border-slate-600/80";
+        card.className = `${spanClass} border active:border-brand-accent px-3 py-2.5 rounded-xl flex justify-between items-center gap-2 text-left shadow active:scale-95 transition cursor-pointer select-none`;
 
+        // Default to opening product customization directly on tap (no separate pencil button)
         const ejecutarAccionDirecta = () => {
           if (p.tipo === "pesable") {
-            abrirModalKilo(false);
+            abrirModalKilo(true);
+          } else if (p.personalizable !== false) {
+            abrirModalPersonalizarItem(p.id);
           } else {
-            agregarItemAMesa(`${p.id}_sin_especificar`, `${p.nombre} (s/especificar)`, p.precio, 1, null, {
+            agregarItemAMesa(`${p.id}_directo`, p.nombre, p.precio, 1, null, {
               producto_base: p.nombre,
               especificacion_estado: "SIN_ESPECIFICAR",
               carnes: [],
@@ -1199,18 +1258,12 @@
           }
         };
 
-        const accionPersonalizar = p.tipo === "pesable" ? "abrirModalKilo(true)" : `abrirModalPersonalizarItem(${p.id})`;
-        const botonPersonalizarHtml = `<button type="button" onclick="event.stopPropagation(); ${accionPersonalizar}" title="Personalizar ${p.nombre}" aria-label="Personalizar ${p.nombre}" class="w-8 h-8 rounded-lg bg-slate-800/90 border border-slate-600/80 hover:border-brand-accent active:scale-90 flex items-center justify-center text-base shadow-sm transition">📝</button>`;
-
         card.innerHTML = `
           <div class="min-w-0">
             <span class="font-black text-xs sm:text-sm text-slate-100 block leading-tight truncate">${p.nombre}</span>
             <span class="font-black text-xs sm:text-sm text-brand-accent">$${p.precio.toFixed(2)} ${p.tipo === 'pesable' ? '/ Kg' : ''}</span>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            ${botonPersonalizarHtml}
-            <span class="text-xl">${p.icono}</span>
-          </div>
+          <span class="text-2xl shrink-0">${p.icono}</span>
         `;
         grid.appendChild(card);
       });
@@ -1773,6 +1826,7 @@
       cerrarModalCobro();
       if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
       irAMapaMesas();
+      ejecutarSyncSilencioso("order_closed");
     }
 
     // Daily closeout table, cancellations, and Cloudflare JSON batch sync
@@ -1833,7 +1887,8 @@
         });
         await db.ordenes.delete(ordenId);
       }
-      cargarCorteDelDia();
+      await cargarCorteDelDia();
+      ejecutarSyncSilencioso("order_deleted");
     }
 
     async function cargarCorteDelDia() {
@@ -1885,6 +1940,7 @@
       document.getElementById("metric-cuentas-cerradas").innerText = `${ordenesHoy.length}`;
       document.getElementById("metric-personas-atendidas").innerText = `${totalComensales}`;
       await renderizarGastosDiaEnCorte();
+      await actualizarBadgeSyncCorte();
     }
 
     // Builds the nested closeout JSON payload ingested by Databricks Auto Loader
@@ -1941,6 +1997,8 @@
         batch_id: payloadEvento.event_id,
         fecha_operativa: fechaRef || payloadEvento.fecha_operativa,
         creado_en: payloadEvento.enviado_en,
+        intentos: 0,
+        proximo_reintento_en: 0,
         es_contaduria: true,
         payload: payloadEvento
       });
@@ -1952,23 +2010,62 @@
     }
 
     let envioFantasmaEnCurso = false;
+    const BACKOFF_REINTENTOS_MS = [30000, 60000, 120000, 300000, 600000];
 
-    async function marcarRegistrosFantasma(ordenesIds, cancelacionesIds, estadoGhost) {
+    async function marcarRegistrosFantasma(ordenesIds, cancelacionesIds, estadoGhost, syncStatus = null) {
+      const updateObj = syncStatus === null ? { ghost_sent: estadoGhost } : { ghost_sent: estadoGhost, sync_status: syncStatus };
       if (ordenesIds.length > 0) {
-        await db.ordenes.where("orden_id").anyOf(ordenesIds).modify({ ghost_sent: estadoGhost });
+        await db.ordenes.where("orden_id").anyOf(ordenesIds).modify(updateObj);
       }
       if (cancelacionesIds.length > 0) {
-        await db.cancelaciones_pendientes.where("orden_id").anyOf(cancelacionesIds).modify({ ghost_sent: estadoGhost });
+        if (syncStatus === 1) {
+          await db.cancelaciones_pendientes.where("orden_id").anyOf(cancelacionesIds).delete();
+        } else {
+          await db.cancelaciones_pendientes.where("orden_id").anyOf(cancelacionesIds).modify({ ghost_sent: estadoGhost });
+        }
       }
     }
 
-    async function marcarGastosDiaFantasma(gastosIds, eliminadosIds, estadoGhost) {
+    async function marcarGastosDiaFantasma(gastosIds, eliminadosIds, estadoGhost, syncStatus = null) {
+      const updateObj = syncStatus === null ? { ghost_sent: estadoGhost } : { ghost_sent: estadoGhost, sync_status: syncStatus };
       if (gastosIds.length > 0) {
-        await db.gastos_dia_locales.where("gasto_id").anyOf(gastosIds).modify({ ghost_sent: estadoGhost });
+        await db.gastos_dia_locales.where("gasto_id").anyOf(gastosIds).modify(updateObj);
       }
       if (eliminadosIds.length > 0) {
-        await db.gastos_dia_eliminados_pendientes.where("gasto_id").anyOf(eliminadosIds).modify({ ghost_sent: estadoGhost });
+        if (syncStatus === 1) {
+          await db.gastos_dia_eliminados_pendientes.where("gasto_id").anyOf(eliminadosIds).delete();
+        } else {
+          await db.gastos_dia_eliminados_pendientes.where("gasto_id").anyOf(eliminadosIds).modify({ ghost_sent: estadoGhost });
+        }
       }
+    }
+
+    // Updates the live sync status badge in Cierre Hoy without blocking user actions
+    async function actualizarBadgeSyncCorte() {
+      const badge = document.getElementById("badge-estado-sync");
+      if (!badge) return;
+      const syncUrl = localStorage.getItem("jarocho_sync_url");
+      const pendOrd = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).filter(o => o.sync_status === 0).count();
+      const pendCanc = await db.cancelaciones_pendientes.count();
+      const pendGast = await db.gastos_dia_locales.where("fecha_operativa").equals(fechaOperativaActiva).filter(g => g.sync_status === 0).count();
+      const pendElim = await db.gastos_dia_eliminados_pendientes.count();
+      const colaCount = await db.cola_envios_pendientes.count();
+      const totalPend = pendOrd + pendCanc + pendGast + pendElim + colaCount;
+
+      if (!syncUrl) {
+        badge.innerText = "Sin servidor";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-600/60";
+        return;
+      }
+      if (totalPend === 0) {
+        badge.innerText = "☁️ Todo en servidor";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        return;
+      }
+      badge.innerText = navigator.onLine === false
+        ? `🟠 Offline (${totalPend} pend.)`
+        : `🟡 Pendiente (${totalPend})`;
+      badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
     }
 
     // Vaults unsent deltas into persistent IndexedDB outbox without duplicating already-queued IDs
@@ -1992,6 +2089,8 @@
         batch_id: payload.batch_id,
         fecha_operativa: payload.fecha_operativa_corte,
         creado_en: payload.enviado_en,
+        intentos: 0,
+        proximo_reintento_en: 0,
         es_contaduria: false,
         payload
       });
@@ -2003,54 +2102,72 @@
       return payload;
     }
 
-    // Silently drains persistent outbox batches (sales and accounting) when connectivity returns
-    async function drenarColaPendienteSilenciosa() {
+    async function enviarLoteWorker(syncUrl, payload, opciones = {}) {
+      const fetchOpts = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      };
+      if (opciones.keepalive) fetchOpts.keepalive = true;
+
+      const res = await fetch(syncUrl, fetchOpts);
+      const raw = await res.text();
+      let parsed = null;
+      try { parsed = raw ? JSON.parse(raw) : null; } catch (_) {}
+
+      if (!res.ok || (parsed && parsed.ok === false)) {
+        throw new Error(parsed?.error || raw || `HTTP ${res.status}`);
+      }
+      return parsed || { ok: true };
+    }
+
+    // Drains persistent outbox per batch with exponential backoff so a failed batch never blocks others
+    async function drenarColaPendienteSilenciosa(opciones = {}) {
       const syncUrl = localStorage.getItem("jarocho_sync_url");
       if (!syncUrl || navigator.onLine === false) return;
 
+      const ahora = Date.now();
       const cola = await db.cola_envios_pendientes.toArray();
       for (const lote of cola) {
-        const res = await fetch(syncUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(lote.payload)
-        });
-        if (!res.ok) break;
+        if (!opciones.forzar && (lote.proximo_reintento_en || 0) > ahora) continue;
 
-        await db.cola_envios_pendientes.delete(lote.batch_id);
-        if (lote.es_contaduria) {
-          if (lote.payload?.tipo_evento === "GASTOS_DIA") {
-            const gIds = (lote.payload?.gastos_dia || []).map(g => g.gasto_id);
-            const eIds = lote.payload?.gastos_dia_eliminados || [];
-            await marcarGastosDiaFantasma(gIds, eIds, 1);
+        try {
+          await enviarLoteWorker(syncUrl, lote.payload, opciones);
+          await db.cola_envios_pendientes.delete(lote.batch_id);
+          if (lote.es_contaduria) {
+            if (lote.payload?.tipo_evento === "GASTOS_DIA") {
+              const gIds = (lote.payload?.gastos_dia || []).map(g => g.gasto_id);
+              const eIds = lote.payload?.gastos_dia_eliminados || [];
+              await marcarGastosDiaFantasma(gIds, eIds, 1, 1);
+            }
+          } else {
+            const ordIds = (lote.payload?.ordenes || []).map(o => o.orden_id);
+            const cancIds = lote.payload?.limpieza_registros?.ordenes_canceladas || [];
+            await marcarRegistrosFantasma(ordIds, cancIds, 1, 1);
           }
-        } else {
-          const ordIds = (lote.payload?.ordenes || []).map(o => o.orden_id);
-          const cancIds = lote.payload?.limpieza_registros?.ordenes_canceladas || [];
-          await marcarRegistrosFantasma(ordIds, cancIds, 1);
+        } catch (_) {
+          const intentos = (lote.intentos || 0) + 1;
+          const espera = BACKOFF_REINTENTOS_MS[Math.min(intentos - 1, BACKOFF_REINTENTOS_MS.length - 1)];
+          await db.cola_envios_pendientes.update(lote.batch_id, {
+            intentos,
+            proximo_reintento_en: Date.now() + espera
+          });
         }
       }
     }
 
-    // Three-step daily ghost sync (5 PM, 6 PM, 7 PM CDMX, excluding Thursdays) with zero UI disruption
-    async function verificarEnvioFantasma() {
+    // Event-driven silent background sync (replaces brittle fixed-hour slots; runs across all days)
+    async function ejecutarSyncSilencioso(razon = "manual", opciones = {}) {
       if (envioFantasmaEnCurso) return;
       envioFantasmaEnCurso = true;
 
       try {
-        await drenarColaPendienteSilenciosa();
+        await drenarColaPendienteSilenciosa({
+          keepalive: Boolean(opciones.keepalive),
+          forzar: razon === "online" || razon === "resume"
+        });
 
         const t = obtenerTiempoCDMX();
-        if (t.es_jueves || t.hora_num < 17) return;
-
-        const slots = [17, 18, 19].filter(h => h <= t.hora_num);
-        const slotActual = slots[slots.length - 1];
-        if (!slotActual) return;
-
-        const slotKey = `jarocho_ghost_slot_${t.fecha_operativa}_${slotActual}`;
-        if (localStorage.getItem(slotKey) === "1") return;
-        slots.forEach(h => localStorage.setItem(`jarocho_ghost_slot_${t.fecha_operativa}_${h}`, "1"));
-
         const deltaOrdenes = await db.ordenes
           .where("fecha_operativa").equals(t.fecha_operativa)
           .filter(o => o.sync_status === 0 && (o.ghost_sent ?? 0) === 0)
@@ -2086,13 +2203,13 @@
         if (tieneVentas) {
           try {
             const payload = await construirPayloadCierre(deltaOrdenes, deltaCancelaciones, t.fecha_operativa);
-            const res = await fetch(syncUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            await marcarRegistrosFantasma(deltaOrdenes.map(o => o.orden_id), deltaCancelaciones.map(c => c.orden_id), 1);
+            await enviarLoteWorker(syncUrl, payload, opciones);
+            await marcarRegistrosFantasma(
+              deltaOrdenes.map(o => o.orden_id),
+              deltaCancelaciones.map(c => c.orden_id),
+              1,
+              1
+            );
           } catch (_) {
             await encolarPendientesSinDuplicar(deltaOrdenes, deltaCancelaciones, t.fecha_operativa);
           }
@@ -2104,21 +2221,25 @@
             gastos_dia_eliminados: deltaGastosElim.map(g => g.gasto_id)
           });
           try {
-            const resG = await fetch(syncUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(pGastos)
-            });
-            if (!resG.ok) throw new Error(`HTTP ${resG.status}`);
-            await marcarGastosDiaFantasma(deltaGastos.map(g => g.gasto_id), deltaGastosElim.map(g => g.gasto_id), 1);
+            await enviarLoteWorker(syncUrl, pGastos, opciones);
+            await marcarGastosDiaFantasma(
+              deltaGastos.map(g => g.gasto_id),
+              deltaGastosElim.map(g => g.gasto_id),
+              1,
+              1
+            );
           } catch (_) {
             await encolarEventoContaduria(pGastos, t.fecha_operativa);
           }
         }
       } catch (_) {
-        // Silent failure by design; manual sync preserves normal alerts and backup downloads
+        // Silent failure by design; outbox guarantees later delivery and manual sync retains full alerts
       } finally {
         envioFantasmaEnCurso = false;
+        await actualizarBadgeSyncCorte();
+        if (!document.getElementById("vista-corte").classList.contains("hidden")) {
+          cargarCorteDelDia();
+        }
       }
     }
 
@@ -2143,20 +2264,24 @@
 
       const construirRespaldoPendientes = async () => {
         const restantesCola = await db.cola_envios_pendientes.toArray();
+        const remOrd = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).filter(o => o.sync_status === 0).toArray();
+        const remCanc = await db.cancelaciones_pendientes.toArray();
+        const remGast = await db.gastos_dia_locales.where("fecha_operativa").equals(fechaOperativaActiva).filter(g => g.sync_status === 0).toArray();
+
         const ordRespaldo = [
           ...restantesCola.filter(b => !b.es_contaduria).flatMap(b => b.payload?.ordenes || []),
-          ...(deltaOrdenes.length > 0 ? deltaOrdenes : [])
+          ...remOrd.filter(o => (o.ghost_sent ?? 0) === 0)
         ];
         const cancRespaldo = [
           ...restantesCola.filter(b => !b.es_contaduria).flatMap(b => b.payload?.limpieza_registros?.detalle_cancelaciones || []),
-          ...(deltaCancelaciones.length > 0 ? deltaCancelaciones : [])
+          ...remCanc.filter(c => (c.ghost_sent ?? 0) === 0)
         ];
         const payloadRespaldo = await construirPayloadCierre(
-          ordRespaldo.length > 0 ? ordRespaldo : pendientes,
-          cancRespaldo.length > 0 ? cancRespaldo : cancelaciones
+          ordRespaldo.length > 0 ? ordRespaldo : remOrd,
+          cancRespaldo.length > 0 ? cancRespaldo : remCanc
         );
-        if (deltaGastos.length > 0 || gastosPend.length > 0) {
-          payloadRespaldo.gastos_dia_respaldo = deltaGastos.length > 0 ? deltaGastos : gastosPend;
+        if (remGast.length > 0) {
+          payloadRespaldo.gastos_dia_respaldo = remGast;
         }
         return payloadRespaldo;
       };
@@ -2174,33 +2299,29 @@
 
       try {
         for (const lote of colaPendiente) {
-          const resCola = await fetch(syncUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(lote.payload)
-          });
-          const txtCola = await resCola.text();
-          if (!resCola.ok) throw new Error(`HTTP ${resCola.status}: ${txtCola}`);
-
+          await enviarLoteWorker(syncUrl, lote.payload);
           await db.cola_envios_pendientes.delete(lote.batch_id);
           if (lote.es_contaduria) {
             if (lote.payload?.tipo_evento === "GASTOS_DIA") {
-              await marcarGastosDiaFantasma((lote.payload?.gastos_dia || []).map(g => g.gasto_id), lote.payload?.gastos_dia_eliminados || [], 1);
+              await marcarGastosDiaFantasma((lote.payload?.gastos_dia || []).map(g => g.gasto_id), lote.payload?.gastos_dia_eliminados || [], 1, 1);
             }
           } else {
-            await marcarRegistrosFantasma((lote.payload?.ordenes || []).map(o => o.orden_id), lote.payload?.limpieza_registros?.ordenes_canceladas || [], 1);
+            await marcarRegistrosFantasma((lote.payload?.ordenes || []).map(o => o.orden_id), lote.payload?.limpieza_registros?.ordenes_canceladas || [], 1, 1);
           }
         }
 
         if (deltaOrdenes.length > 0 || deltaCancelaciones.length > 0) {
           const payload = await construirPayloadCierre(deltaOrdenes, deltaCancelaciones);
-          const res = await fetch(syncUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          });
-          const txt = await res.text();
-          if (!res.ok) throw new Error(`HTTP ${res.status}: ${txt}`);
+          await enviarLoteWorker(syncUrl, payload);
+          await marcarRegistrosFantasma(
+            deltaOrdenes.map(o => o.orden_id),
+            deltaCancelaciones.map(c => c.orden_id),
+            1,
+            1
+          );
+        } else {
+          // Ensure any previously ghost-synced orders or cancellations are marked synced
+          await marcarRegistrosFantasma(pendientes.map(o => o.orden_id), cancelaciones.map(c => c.orden_id), 1, 1);
         }
 
         if (deltaGastos.length > 0 || deltaGastosElim.length > 0) {
@@ -2208,27 +2329,17 @@
             gastos_dia: deltaGastos,
             gastos_dia_eliminados: deltaGastosElim.map(g => g.gasto_id)
           });
-          const resG = await fetch(syncUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(pGastos)
-          });
-          const txtG = await resG.text();
-          if (!resG.ok) throw new Error(`HTTP ${resG.status}: ${txtG}`);
+          await enviarLoteWorker(syncUrl, pGastos);
+          await marcarGastosDiaFantasma(
+            deltaGastos.map(g => g.gasto_id),
+            deltaGastosElim.map(g => g.gasto_id),
+            1,
+            1
+          );
+        } else {
+          await marcarGastosDiaFantasma(gastosPend.map(g => g.gasto_id), gastosElim.map(g => g.gasto_id), 1, 1);
         }
 
-        if (pendientes.length > 0) {
-          await db.ordenes.where("orden_id").anyOf(pendientes.map(o => o.orden_id)).modify({ sync_status: 1, ghost_sent: 1 });
-        }
-        if (cancelaciones.length > 0) {
-          await db.cancelaciones_pendientes.clear();
-        }
-        if (gastosPend.length > 0) {
-          await db.gastos_dia_locales.where("gasto_id").anyOf(gastosPend.map(g => g.gasto_id)).modify({ sync_status: 1, ghost_sent: 1 });
-        }
-        if (gastosElim.length > 0) {
-          await db.gastos_dia_eliminados_pendientes.clear();
-        }
         alert(`Envío exitoso al Servidor (${pendientes.length} órdenes, ${cancelaciones.length} bajas, ${gastosPend.length} gastos).`);
         await cargarCorteDelDia();
         if (esModoAdminActivo()) await renderizarContaduria();
@@ -2239,6 +2350,7 @@
       } finally {
         btn.innerText = "☁️ Enviar Cierre al Servidor";
         btn.disabled = false;
+        await actualizarBadgeSyncCorte();
       }
     }
 
@@ -2251,9 +2363,51 @@
       a.click();
     }
 
-    // Databricks Gold analytics fetching and Chart.js visualizations
+    // Databricks Gold analytics fetching and lazy-rendered collapsible Chart.js visualizations
     let datosOroCache = null;
     const chartInstances = {};
+    const graficasAbiertas = new Set();
+
+    function renderizarGraficaPorPanelId(panelId) {
+      if (!datosOroCache) return;
+      switch (panelId) {
+        case "ana-productos": renderizarGraficaProductos(); break;
+        case "ana-dia-semana": renderizarGraficaDiaSemana(); break;
+        case "ana-evolucion": renderizarGraficaPeriodo("SEMANAL"); break;
+        case "ana-horario": renderizarGraficaHorarioComensales(); break;
+        case "ana-carnes": renderizarGraficaCarnesHistorico(); break;
+        case "ana-refrescos": renderizarGraficaRefrescosHistorico(); break;
+        case "cont-productos": renderizarGraficaProductosContaduria(); break;
+        case "cont-dia-semana": crearGraficaDiaSemana("canvas-cont-dia-semana"); break;
+        case "cont-evolucion": renderizarGraficaPeriodoContaduria("SEMANAL"); break;
+        case "cont-horario": renderizarGraficaHorarioContaduria(); break;
+        case "cont-carnes": crearGraficaCarnesHistorico("canvas-cont-carnes-historico", "info-carnes-contaduria"); break;
+        case "cont-refrescos": crearGraficaRefrescosHistorico("canvas-cont-refrescos-historico", "info-refrescos-contaduria"); break;
+      }
+    }
+
+    function toggleGraficaAcordeon(panelId) {
+      const panel = document.getElementById(`panel-graf-${panelId}`);
+      const chev = document.getElementById(`chev-${panelId}`);
+      if (!panel) return;
+      const estaAbierta = !panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", estaAbierta);
+      if (chev) chev.innerText = estaAbierta ? "▸" : "▾";
+      if (estaAbierta) {
+        graficasAbiertas.delete(panelId);
+      } else {
+        graficasAbiertas.add(panelId);
+        renderizarGraficaPorPanelId(panelId);
+      }
+    }
+
+    function refrescarGraficasAbiertas(prefijo) {
+      graficasAbiertas.forEach(panelId => {
+        if (panelId.startsWith(prefijo)) {
+          renderizarGraficaPorPanelId(panelId);
+        }
+      });
+    }
 
     async function descargarAnaliticaServidor() {
       const syncUrl = localStorage.getItem("jarocho_sync_url");
@@ -2279,12 +2433,10 @@
         document.getElementById("contenido-analitica-oro").classList.remove("hidden");
 
         actualizarOpcionesPeriodo();
-        renderizarGraficaDiaSemana();
-        inicializarSelectorHorarioComensales();
-        renderizarGraficaPeriodo('SEMANAL');
-        renderizarGraficaProductos();
-        renderizarGraficaCarnesHistorico();
-        renderizarGraficaRefrescosHistorico();
+        poblarSelectorHorario("select-dia-horario", () => {
+          if (graficasAbiertas.has("ana-horario")) renderizarGraficaHorarioComensales();
+        });
+        refrescarGraficasAbiertas("ana-");
 
         hidratarContaduriaDesdeServidor(data);
         if (esModoAdminActivo()) {
@@ -2342,7 +2494,9 @@
         document.getElementById("res-periodo-personas").innerText = reg.total_comensales;
         document.getElementById("res-periodo-ticket").innerText = `$${Number(reg.ticket_promedio_mesa).toFixed(2)}`;
       }
-      renderizarGraficaProductos();
+      if (graficasAbiertas.has("ana-productos")) {
+        renderizarGraficaProductos();
+      }
     }
 
     function crearGraficaDiaSemana(canvasId) {
@@ -2774,9 +2928,17 @@
     }
 
     // Admin authentication & server-backed accounting (Contaduría) module
+    const CATEGORIAS_GASTOS_FIJOS = [
+      { key: "rentas", label: "Rentas", icono: "🏠", tipo: "domiciliado", placeholder: "Ej. Renta del local" },
+      { key: "sueldos", label: "Sueldos", icono: "👷", tipo: "frecuencia", placeholder: "Ej. Sueldo taquero" },
+      { key: "suscripciones", label: "Suscripciones", icono: "🔄", tipo: "domiciliado", placeholder: "Ej. Internet / Luz / Gas" }
+    ];
+
+    let tabGastosFijosActiva = "rentas";
     let estadoGastosFijos = {
-      sueldo_empleado: { frecuencia_unidades: 3, frecuencia_unidad_tiempo: "dias", monto: 0 },
-      renta_local: { dia_mes_pago: 1, monto: 0 }
+      rentas: [],
+      sueldos: [],
+      suscripciones: []
     };
     let estadoListaInsumos = {
       lista_id: null,
@@ -2818,23 +2980,64 @@
       return `inv_${fechaStr}_${deviceMeta.device_id}_${Date.now()}`;
     }
 
+    function normalizarGastosFijos(gf) {
+      if (!gf) return { rentas: [], sueldos: [], suscripciones: [] };
+      if (Array.isArray(gf.rentas) || Array.isArray(gf.sueldos) || Array.isArray(gf.suscripciones)) {
+        return {
+          rentas: (gf.rentas || []).map((r, i) => ({
+            id: r.id || `renta_${i}`,
+            nombre: r.nombre || "Renta del Local",
+            dia_mes_pago: Math.min(31, Math.max(1, Number(r.dia_mes_pago) || 1)),
+            cada_meses: Math.max(1, Number(r.cada_meses) || 1),
+            monto: Math.max(0, Number(r.monto) || 0)
+          })),
+          sueldos: (gf.sueldos || []).map((s, i) => ({
+            id: s.id || `sueldo_${i}`,
+            nombre: s.nombre || "Sueldo Empleado",
+            frecuencia_unidades: Math.max(1, Number(s.frecuencia_unidades) || 3),
+            frecuencia_unidad_tiempo: s.frecuencia_unidad_tiempo || "dias",
+            monto: Math.max(0, Number(s.monto) || 0)
+          })),
+          suscripciones: (gf.suscripciones || []).map((sub, i) => ({
+            id: sub.id || `sub_${i}`,
+            nombre: sub.nombre || "Suscripción",
+            dia_mes_pago: Math.min(31, Math.max(1, Number(sub.dia_mes_pago) || 1)),
+            cada_meses: Math.max(1, Number(sub.cada_meses) || 1),
+            monto: Math.max(0, Number(sub.monto) || 0)
+          }))
+        };
+      }
+
+      // Backward compatibility: convert legacy single sueldo_empleado + renta_local into modular arrays
+      const rentas = [];
+      const sueldos = [];
+      if (gf.renta_local && (Number(gf.renta_local.monto) || 0) > 0) {
+        rentas.push({
+          id: "renta_legacy",
+          nombre: "Renta del Local",
+          dia_mes_pago: Math.min(31, Math.max(1, Number(gf.renta_local.dia_mes_pago) || 1)),
+          cada_meses: 1,
+          monto: Number(gf.renta_local.monto) || 0
+        });
+      }
+      if (gf.sueldo_empleado && (Number(gf.sueldo_empleado.monto) || 0) > 0) {
+        sueldos.push({
+          id: "sueldo_legacy",
+          nombre: "Sueldo Empleado",
+          frecuencia_unidades: Math.max(1, Number(gf.sueldo_empleado.frecuencia_unidades) || 3),
+          frecuencia_unidad_tiempo: gf.sueldo_empleado.frecuencia_unidad_tiempo || "dias",
+          monto: Number(gf.sueldo_empleado.monto) || 0
+        });
+      }
+      return { rentas, sueldos, suscripciones: [] };
+    }
+
     function hidratarContaduriaDesdeServidor(data) {
       const cont = data?.contaduria;
       if (!cont) return;
 
       if (cont.gastos_fijos_actuales) {
-        const gf = cont.gastos_fijos_actuales;
-        estadoGastosFijos = {
-          sueldo_empleado: {
-            frecuencia_unidades: Math.max(1, Number(gf.sueldo_empleado?.frecuencia_unidades) || 3),
-            frecuencia_unidad_tiempo: gf.sueldo_empleado?.frecuencia_unidad_tiempo || "dias",
-            monto: Number(gf.sueldo_empleado?.monto) || 0
-          },
-          renta_local: {
-            dia_mes_pago: Math.min(31, Math.max(1, Number(gf.renta_local?.dia_mes_pago) || 1)),
-            monto: Number(gf.renta_local?.monto) || 0
-          }
-        };
+        estadoGastosFijos = normalizarGastosFijos(cont.gastos_fijos_actuales);
       }
 
       if (cont.ultima_lista_insumos && cont.ultima_lista_insumos.lista_id) {
@@ -2995,7 +3198,9 @@
 
     async function alCambiarPeriodoContaduria() {
       await mostrarResumenPeriodoContaduria();
-      renderizarGraficaProductosContaduria();
+      if (graficasAbiertas.has("cont-productos")) {
+        renderizarGraficaProductosContaduria();
+      }
       await renderizarListaGastosDiaSalidas();
       await actualizarResumenContaduria();
     }
@@ -3018,12 +3223,10 @@
       contenido.classList.remove("hidden");
 
       await mostrarResumenPeriodoContaduria();
-      renderizarGraficaProductosContaduria();
-      crearGraficaDiaSemana("canvas-cont-dia-semana");
-      renderizarGraficaPeriodoContaduria("SEMANAL");
-      poblarSelectorHorario("cont-select-dia-horario", renderizarGraficaHorarioContaduria);
-      crearGraficaCarnesHistorico("canvas-cont-carnes-historico", "info-carnes-contaduria");
-      crearGraficaRefrescosHistorico("canvas-cont-refrescos-historico", "info-refrescos-contaduria");
+      poblarSelectorHorario("cont-select-dia-horario", () => {
+        if (graficasAbiertas.has("cont-horario")) renderizarGraficaHorarioContaduria();
+      });
+      refrescarGraficasAbiertas("cont-");
     }
 
     async function mostrarResumenPeriodoContaduria() {
@@ -3097,6 +3300,8 @@
         await renderizarListaGastosDiaSalidas();
         await actualizarResumenContaduria();
       }
+      await actualizarBadgeSyncCorte();
+      ejecutarSyncSilencioso("expense_added");
     }
 
     async function eliminarGastoDia(gastoId) {
@@ -3128,6 +3333,8 @@
         await renderizarListaGastosDiaSalidas();
         await actualizarResumenContaduria();
       }
+      await actualizarBadgeSyncCorte();
+      ejecutarSyncSilencioso("expense_deleted");
     }
 
     async function renderizarGastosDiaEnCorte() {
@@ -3240,31 +3447,130 @@
       });
     }
 
-    // Fixed expenses (Sueldo + Renta) & Thursday-aware actuarial provision math
-    function leerInputsGastosFijos() {
-      return {
-        sueldo_empleado: {
-          frecuencia_unidades: Math.max(1, parseInt(document.getElementById("input-sueldo-frecuencia").value, 10) || 1),
-          frecuencia_unidad_tiempo: document.getElementById("select-sueldo-unidad").value || "dias",
-          monto: Math.max(0, parseFloat(document.getElementById("input-sueldo-monto").value) || 0)
-        },
-        renta_local: {
-          dia_mes_pago: Math.min(31, Math.max(1, parseInt(document.getElementById("input-renta-dia-mes").value, 10) || 1)),
-          monto: Math.max(0, parseFloat(document.getElementById("input-renta-monto").value) || 0)
-        }
+    // Modular 3-tab Fixed Expenses (Rentas / Sueldos / Suscripciones) & period provision math
+    function cambiarTabGastosFijos(tabKey) {
+      tabGastosFijosActiva = tabKey;
+      CATEGORIAS_GASTOS_FIJOS.forEach(cat => {
+        const btn = document.getElementById(`btn-fijo-tab-${cat.key}`);
+        if (!btn) return;
+        btn.className = cat.key === tabKey
+          ? "py-2 px-1.5 rounded-lg text-[11px] font-black bg-brand-accent text-slate-950 transition truncate"
+          : "py-2 px-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 transition truncate";
+      });
+      renderizarTabGastosFijosActiva();
+    }
+
+    function renderizarTabGastosFijosActiva() {
+      const cont = document.getElementById("panel-fijos-activo");
+      if (!cont) return;
+      const cat = CATEGORIAS_GASTOS_FIJOS.find(c => c.key === tabGastosFijosActiva) || CATEGORIAS_GASTOS_FIJOS[0];
+      const lista = estadoGastosFijos[cat.key] || [];
+      const tipo = document.getElementById("cont-select-tipo-periodo")?.value || "DIA";
+      const clave = document.getElementById("cont-select-clave-periodo")?.value || fechaOperativaActiva;
+
+      const camposExtraHtml = cat.tipo === "frecuencia"
+        ? `
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label for="fijo-add-frec" class="text-[9px] text-slate-400 uppercase block mb-0.5">Cada</label>
+              <input type="number" min="1" step="1" id="fijo-add-frec" value="3" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-black text-center">
+            </div>
+            <div>
+              <label for="fijo-add-unidad" class="text-[9px] text-slate-400 uppercase block mb-0.5">Unidad</label>
+              <select id="fijo-add-unidad" class="w-full min-w-0 pos-input rounded-lg px-1.5 py-1.5 text-xs font-bold">
+                <option value="dias">Días</option>
+                <option value="semanas">Semanas</option>
+                <option value="meses">Meses</option>
+              </select>
+            </div>
+            <div>
+              <label for="fijo-add-monto" class="text-[9px] text-slate-400 uppercase block mb-0.5">Monto ($)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="fijo-add-monto" placeholder="$" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-black text-right !text-emerald-400">
+            </div>
+          </div>
+        `
+        : `
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label for="fijo-add-dia" class="text-[9px] text-slate-400 uppercase block mb-0.5">Día pago (1-31)</label>
+              <input type="number" min="1" max="31" step="1" id="fijo-add-dia" value="1" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-black text-center">
+            </div>
+            <div>
+              <label for="fijo-add-meses" class="text-[9px] text-slate-400 uppercase block mb-0.5">Cada (meses)</label>
+              <input type="number" min="1" step="1" id="fijo-add-meses" value="1" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-black text-center">
+            </div>
+            <div>
+              <label for="fijo-add-monto" class="text-[9px] text-slate-400 uppercase block mb-0.5">Monto ($)</label>
+              <input type="number" step="0.01" inputmode="decimal" id="fijo-add-monto" placeholder="$" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-black text-right !text-emerald-400">
+            </div>
+          </div>
+        `;
+
+      const itemsHtml = lista.length === 0
+        ? `<p class="text-[11px] text-slate-500 italic">Sin registros en ${cat.label}. Agrega uno arriba.</p>`
+        : lista.map(item => {
+            const prov = calcularProvisionItemFijo(cat.tipo, tipo, clave, item);
+            const reglaTexto = cat.tipo === "frecuencia"
+              ? `Cada ${item.frecuencia_unidades} ${item.frecuencia_unidad_tiempo} • $${Number(item.monto).toLocaleString('es-MX', {minimumFractionDigits: 2})}`
+              : `Día ${item.dia_mes_pago} cada ${item.cada_meses} mes(es) • $${Number(item.monto).toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
+            return `
+              <div class="flex justify-between items-center bg-slate-950/80 px-2.5 py-2 rounded-lg border border-slate-700/70 text-xs gap-2">
+                <div class="min-w-0">
+                  <span class="font-bold text-white block truncate">${escaparHTML(item.nombre)}</span>
+                  <span class="text-[10px] text-slate-400 block truncate">${reglaTexto}</span>
+                  <span class="text-[10px] text-sky-300 font-semibold block truncate">${prov.detalle}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-black text-sky-300">$${prov.monto.toFixed(2)}</span>
+                  <button type="button" onclick="eliminarItemGastoFijo('${cat.key}', '${escaparHTML(item.id)}')" class="px-1.5 py-1 bg-red-500/20 text-red-300 rounded text-[11px] active:scale-90">🗑️</button>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+      cont.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex gap-1.5">
+            <input type="text" id="fijo-add-nombre" placeholder="${cat.placeholder}" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
+            <button type="button" onclick="agregarItemGastoFijo('${cat.key}')" class="px-3 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+ Agregar</button>
+          </div>
+          ${camposExtraHtml}
+        </div>
+        <div class="space-y-1.5 pt-1 max-h-52 overflow-y-auto">${itemsHtml}</div>
+      `;
+    }
+
+    function agregarItemGastoFijo(catKey) {
+      const cat = CATEGORIAS_GASTOS_FIJOS.find(c => c.key === catKey);
+      if (!cat) return;
+      const nombre = (document.getElementById("fijo-add-nombre")?.value || "").trim() || cat.label;
+      const monto = parseFloat(document.getElementById("fijo-add-monto")?.value);
+      if (Number.isNaN(monto) || monto <= 0) {
+        alert("Ingresa un monto válido mayor a 0.");
+        return;
+      }
+
+      const nuevo = {
+        id: `${catKey}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+        nombre,
+        monto
       };
+      if (cat.tipo === "frecuencia") {
+        nuevo.frecuencia_unidades = Math.max(1, parseInt(document.getElementById("fijo-add-frec")?.value, 10) || 1);
+        nuevo.frecuencia_unidad_tiempo = document.getElementById("fijo-add-unidad")?.value || "dias";
+      } else {
+        nuevo.dia_mes_pago = Math.min(31, Math.max(1, parseInt(document.getElementById("fijo-add-dia")?.value, 10) || 1));
+        nuevo.cada_meses = Math.max(1, parseInt(document.getElementById("fijo-add-meses")?.value, 10) || 1);
+      }
+
+      estadoGastosFijos[catKey].push(nuevo);
+      renderizarTabGastosFijosActiva();
+      actualizarResumenContaduria();
     }
 
-    function escribirInputsGastosFijos() {
-      document.getElementById("input-sueldo-frecuencia").value = estadoGastosFijos.sueldo_empleado.frecuencia_unidades;
-      document.getElementById("select-sueldo-unidad").value = estadoGastosFijos.sueldo_empleado.frecuencia_unidad_tiempo;
-      document.getElementById("input-sueldo-monto").value = estadoGastosFijos.sueldo_empleado.monto;
-      document.getElementById("input-renta-dia-mes").value = estadoGastosFijos.renta_local.dia_mes_pago;
-      document.getElementById("input-renta-monto").value = estadoGastosFijos.renta_local.monto;
-    }
-
-    function alEditarGastosFijosLocal() {
-      estadoGastosFijos = leerInputsGastosFijos();
+    function eliminarItemGastoFijo(catKey, itemId) {
+      estadoGastosFijos[catKey] = (estadoGastosFijos[catKey] || []).filter(i => i.id !== itemId);
+      renderizarTabGastosFijosActiva();
       actualizarResumenContaduria();
     }
 
@@ -3275,13 +3581,7 @@
         return { encolado: true };
       }
       try {
-        const res = await fetch(syncUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const txt = await res.text();
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${txt}`);
+        await enviarLoteWorker(syncUrl, payload);
         return { encolado: false };
       } catch (err) {
         await encolarEventoContaduria(payload, payload.fecha_operativa);
@@ -3290,7 +3590,6 @@
     }
 
     async function guardarGastosFijosServidor() {
-      estadoGastosFijos = leerInputsGastosFijos();
       const btn = document.getElementById("btn-guardar-fijos");
       btn.innerText = "⏳ Guardando...";
       btn.disabled = true;
@@ -3461,108 +3760,83 @@
     }
 
     async function renderizarSalidasContaduria() {
-      escribirInputsGastosFijos();
+      cambiarTabGastosFijos(tabGastosFijosActiva);
       renderizarListaInsumos();
       await renderizarListaGastosDiaSalidas();
     }
 
-    // Detects whether a given ISO week includes any worked Thursday (server or today's local orders)
-    async function seTrabajoJuevesEnSemana(anioSemana) {
-      if (!anioSemana) return false;
-      const semanasJueves = datosOroCache?.contaduria?.jueves_trabajados?.semanas || [];
-      if (semanasJueves.includes(anioSemana)) return true;
+    function calcularProvisionItemFijo(tipoCategoria, tipoPeriodo, clave, item) {
+      const monto = Number(item?.monto) || 0;
+      if (monto <= 0) return { monto: 0, detalle: "Sin monto" };
 
-      const regSem = (datosOroCache?.buscador_periodos || []).find(r => r.tipo_periodo === "SEMANA" && r.clave_periodo === anioSemana);
-      if (regSem && Number(regSem.trabajo_jueves) === 1) return true;
+      if (tipoCategoria === "frecuencia") {
+        const freq = Math.max(1, Number(item?.frecuencia_unidades) || 1);
+        const unidad = item?.frecuencia_unidad_tiempo || "dias";
+        const diario = unidad === "dias"
+          ? monto / freq
+          : (unidad === "semanas" ? monto / (freq * 7) : monto / (freq * 30));
 
-      if (obtenerWeekdayISO(fechaOperativaActiva) === 4 && obtenerAnioSemanaISO(fechaOperativaActiva) === anioSemana) {
-        const cantHoy = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).count();
-        if (cantHoy > 0) return true;
-      }
-      return false;
-    }
-
-    async function calcularProvisionSueldo(tipo, clave, sueldoCfg) {
-      const monto = Number(sueldoCfg?.monto) || 0;
-      const freq = Math.max(1, Number(sueldoCfg?.frecuencia_unidades) || 1);
-      const unidad = sueldoCfg?.frecuencia_unidad_tiempo || "dias";
-      if (monto <= 0) return { monto: 0, detalle: "Sin sueldo configurado" };
-
-      if (tipo === "DIA") {
-        const wd = obtenerWeekdayISO(clave);
-        const semKey = obtenerAnioSemanaISO(clave);
-        const trabJueves = await seTrabajoJuevesEnSemana(semKey);
-
-        if (unidad === "dias") {
-          if (wd === 4 && !trabJueves) {
-            return { monto: 0, detalle: "Jueves sin actividad: $0.00 de ahorro hoy" };
-          }
-          if (wd === 4 && trabJueves) {
-            const cicloExt = freq + 1;
-            const diario = monto / cicloExt;
-            return { monto: diario, detalle: `Jueves trabajado: se paga al siguiente corte ($${diario.toFixed(2)}/día en ${cicloExt}d)` };
-          }
-          if (wd >= 5 && trabJueves) {
-            const cicloExt = freq + 1;
-            const diario = monto / cicloExt;
-            return { monto: diario, detalle: `Ciclo con jueves trabajado (${cicloExt}d): $${diario.toFixed(2)}/día` };
-          }
-          const diario = monto / freq;
-          const pos = wd <= 3 ? ((wd - 1) % freq) + 1 : ((wd - 5) % freq) + 1;
-          return { monto: diario, detalle: `Ahorro día ${pos}/${freq}: $${diario.toFixed(2)} para corte de $${monto.toFixed(0)}` };
+        if (tipoPeriodo === "DIA") {
+          return { monto: diario, detalle: `Provisión: $${diario.toFixed(2)}/día (cada ${freq} ${unidad})` };
         }
-        if (unidad === "semanas") {
-          const diasOp = trabJueves ? 7 : 6;
-          const diario = monto / (freq * diasOp);
-          return { monto: diario, detalle: `Ahorro diario (${diasOp}d op.): $${diario.toFixed(2)}/día` };
+        if (tipoPeriodo === "SEMANA") {
+          const sem = unidad === "dias" ? monto * (7 / freq) : (unidad === "semanas" ? monto / freq : monto / (freq * 4.33));
+          return { monto: sem, detalle: `Provisión semanal: $${sem.toFixed(2)}` };
         }
-        const diarioMes = monto / (freq * 26);
-        return { monto: diarioMes, detalle: `Prorrateo sueldo mensual: $${diarioMes.toFixed(2)}/día` };
+        if (tipoPeriodo === "MES") {
+          const mes = unidad === "dias" ? monto * (30 / freq) : (unidad === "semanas" ? monto * (4.33 / freq) : monto / freq);
+          return { monto: mes, detalle: `Provisión mensual: $${mes.toFixed(2)}` };
+        }
+        const anual = unidad === "dias" ? monto * (365 / freq) : (unidad === "semanas" ? monto * (52 / freq) : (monto / freq) * 12);
+        return { monto: anual, detalle: `Provisión anual: $${anual.toFixed(2)}` };
       }
 
-      if (tipo === "SEMANA") {
-        const sem = unidad === "dias" ? monto * (6 / freq) : (unidad === "semanas" ? monto / freq : monto / (freq * 4.33));
-        return { monto: sem, detalle: `Provisión semanal estándar: $${sem.toFixed(2)}` };
-      }
-      if (tipo === "MES") {
-        const mes = unidad === "dias" ? monto * (26 / freq) : (unidad === "semanas" ? monto * (4.33 / freq) : monto / freq);
-        return { monto: mes, detalle: `Provisión mensual estándar: $${mes.toFixed(2)}` };
-      }
-      const mesBase = unidad === "dias" ? monto * (26 / freq) : (unidad === "semanas" ? monto * (4.33 / freq) : monto / freq);
-      return { monto: mesBase * 12, detalle: `Provisión anual estimada: $${(mesBase * 12).toFixed(2)}` };
-    }
-
-    function calcularProvisionRenta(tipo, clave, rentaCfg) {
-      const monto = Number(rentaCfg?.monto) || 0;
-      const diaPago = Math.min(31, Math.max(1, Number(rentaCfg?.dia_mes_pago) || 1));
-      if (monto <= 0) return { monto: 0, detalle: "Sin renta configurada" };
+      // Domiciled items (Rentas & Suscripciones) billed on a day of month every N months
+      const diaPago = Math.min(31, Math.max(1, Number(item?.dia_mes_pago) || 1));
+      const cadaMeses = Math.max(1, Number(item?.cada_meses) || 1);
+      const mensual = monto / cadaMeses;
 
       let anio = parseInt(fechaOperativaActiva.slice(0, 4), 10);
       let mes = parseInt(fechaOperativaActiva.slice(5, 7), 10);
       let dia = parseInt(fechaOperativaActiva.slice(8, 10), 10);
-      if (tipo === "DIA" && /^\d{4}-\d{2}-\d{2}$/.test(clave)) {
+      if (tipoPeriodo === "DIA" && /^\d{4}-\d{2}-\d{2}$/.test(clave)) {
         [anio, mes, dia] = clave.split("-").map(Number);
-      } else if (tipo === "MES" && /^\d{4}-\d{2}$/.test(clave)) {
+      } else if (tipoPeriodo === "MES" && /^\d{4}-\d{2}$/.test(clave)) {
         [anio, mes] = clave.split("-").map(Number);
-      } else if (tipo === "ANIO" && /^\d{4}$/.test(clave)) {
+      } else if (tipoPeriodo === "ANIO" && /^\d{4}$/.test(clave)) {
         anio = parseInt(clave, 10);
       }
       const diasMes = obtenerDiasEnMes(anio, mes);
 
-      if (tipo === "DIA") {
-        const diario = monto / diasMes;
+      if (tipoPeriodo === "DIA") {
+        const diario = mensual / diasMes;
         const diaObjetivo = Math.min(diaPago, diasMes);
         const faltan = dia <= diaObjetivo ? (diaObjetivo - dia) : (diasMes - dia + diaObjetivo);
         return { monto: diario, detalle: `Ahorrar $${diario.toFixed(2)}/día • Faltan ${faltan}d (día ${diaPago})` };
       }
-      if (tipo === "SEMANA") {
-        const semanal = (monto / diasMes) * 7;
-        return { monto: semanal, detalle: `Ahorro semanal renta (día ${diaPago}): $${semanal.toFixed(2)}` };
+      if (tipoPeriodo === "SEMANA") {
+        const semanal = (mensual / diasMes) * 7;
+        return { monto: semanal, detalle: `Ahorro semanal (día ${diaPago}): $${semanal.toFixed(2)}` };
       }
-      if (tipo === "MES") {
-        return { monto, detalle: `Pago mensual el día ${diaPago} ($${monto.toFixed(2)})` };
+      if (tipoPeriodo === "MES") {
+        return { monto: mensual, detalle: `Pago el día ${diaPago} cada ${cadaMeses} mes(es)` };
       }
-      return { monto: monto * 12, detalle: `Renta anual (12 meses): $${(monto * 12).toFixed(2)}` };
+      return { monto: mensual * 12, detalle: `Provisión anual: $${(mensual * 12).toFixed(2)}` };
+    }
+
+    function calcularProvisionesGastosFijos(tipoPeriodo, clave, gastosFijos) {
+      const gf = normalizarGastosFijos(gastosFijos);
+      const totales = {};
+      let granTotal = 0;
+
+      CATEGORIAS_GASTOS_FIJOS.forEach(cat => {
+        const sumCat = (gf[cat.key] || []).reduce((acc, item) => {
+          return acc + calcularProvisionItemFijo(cat.tipo, tipoPeriodo, clave, item).monto;
+        }, 0);
+        totales[cat.key] = sumCat;
+        granTotal += sumCat;
+      });
+      return { totales, total: granTotal };
     }
 
     function obtenerListasInsumosCombinadas() {
@@ -3616,8 +3890,7 @@
 
       const listasSemana = listas.filter(l => l.anio_semana === semanaRef);
       const totalInsumosSemana = listasSemana.reduce((acc, l) => acc + (Number(l.total_lista) || 0), 0);
-      const trabJuevesSem = await seTrabajoJuevesEnSemana(semanaRef);
-      const diasOpSemana = trabJuevesSem ? 7 : 6;
+      const diasOpSemana = 6;
 
       let insumosPeriodo = 0;
       let detPasivos = "";
@@ -3645,14 +3918,12 @@
       }
       const restanteInsumos = Math.max(0, totalInsumosSemana - ventaSemanaAcum);
 
-      // 4. Fixed Provisions (Sueldo + Renta)
-      const provSueldo = await calcularProvisionSueldo(tipo, clave, estadoGastosFijos.sueldo_empleado);
-      const provRenta = calcularProvisionRenta(tipo, clave, estadoGastosFijos.renta_local);
-      const ahorroFijoTotal = provSueldo.monto + provRenta.monto;
+      // 4. Modular Fixed Provisions (Rentas + Sueldos + Suscripciones)
+      const provFijos = calcularProvisionesGastosFijos(tipo, clave, estadoGastosFijos);
+      const ahorroFijoTotal = provFijos.total;
 
-      document.getElementById("nota-ahorro-sueldo").innerText = provSueldo.detalle;
-      document.getElementById("nota-ahorro-renta").innerText = provRenta.detalle;
       document.getElementById("subtotal-gastos-fijos-prov").innerText = `$${ahorroFijoTotal.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
+      renderizarTabGastosFijosActiva();
 
       // 5. Net Balance
       const balanceNeto = entradas - pasivosPeriodo - ahorroFijoTotal;
@@ -3669,7 +3940,7 @@
         : `Sin insumos en ${semanaRef}`;
 
       document.getElementById("cont-resumen-ahorro").innerText = `$${ahorroFijoTotal.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
-      document.getElementById("cont-resumen-ahorro-det").innerText = `Sueldo: $${provSueldo.monto.toFixed(0)} • Renta: $${provRenta.monto.toFixed(0)}`;
+      document.getElementById("cont-resumen-ahorro-det").innerText = `Rentas: $${provFijos.totales.rentas.toFixed(0)} • Sueldos: $${provFijos.totales.sueldos.toFixed(0)} • Susc: $${provFijos.totales.suscripciones.toFixed(0)}`;
 
       const balEl = document.getElementById("cont-resumen-balance");
       balEl.innerText = `${balanceNeto < 0 ? '-' : ''}$${Math.abs(balanceNeto).toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
