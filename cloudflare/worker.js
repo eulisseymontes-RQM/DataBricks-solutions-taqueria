@@ -324,6 +324,214 @@ async function handleSuperAdminAction(payload, env) {
   return jsonResponse({ ok: false, error: "Acción de Super-Admin no soportada." }, 400);
 }
 
+function formatTableRow(row) {
+  if (!row) return null;
+  let items = {};
+  try { items = JSON.parse(row.items_json || "{}"); } catch (_) {}
+  return {
+    mesa_id: row.mesa_id,
+    version: Number(row.version) || 0,
+    status: row.status || "libre",
+    comensales: Number(row.comensales) || 1,
+    items,
+    fecha_apertura: row.fecha_apertura || null,
+    hora_apertura_corta: row.hora_apertura_corta || null,
+    updated_by_device_id: row.updated_by_device_id || null,
+    updated_by_alias: row.updated_by_alias || null,
+    updated_at: row.updated_at || null
+  };
+}
+
+async function handleGetTables(auth, env) {
+  const res = await env.DB.prepare(`
+    SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+           updated_by_device_id, updated_by_alias, updated_at
+    FROM active_tables
+    WHERE tenant_id = ?
+  `).bind(auth.tenant_id).all();
+  const tables = (res.results || []).map(formatTableRow);
+  return jsonResponse({ ok: true, tables });
+}
+
+async function handleSyncTableState(payload, auth, env) {
+  const mesaId = String(payload.mesa_id || "").trim();
+  if (!mesaId) return jsonResponse({ ok: false, error: "mesa_id es obligatorio." }, 400);
+
+  const expectedVersion = Number(payload.expected_version ?? 0);
+  const itemsObj = payload.items && typeof payload.items === "object" ? payload.items : {};
+  const hasItems = Object.keys(itemsObj).length > 0;
+  const status = hasItems ? "ocupada" : (payload.status || "libre");
+  const comensales = Math.max(1, Number(payload.comensales) || 1);
+  const itemsJson = JSON.stringify(itemsObj);
+  const fechaApertura = hasItems ? (payload.fecha_apertura || null) : null;
+  const horaApertura = hasItems ? (payload.hora_apertura_corta || null) : null;
+
+  const current = await env.DB.prepare(`
+    SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+           updated_by_device_id, updated_by_alias, updated_at
+    FROM active_tables
+    WHERE tenant_id = ? AND mesa_id = ?
+    LIMIT 1
+  `).bind(auth.tenant_id, mesaId).first();
+
+  if (!current) {
+    if (expectedVersion !== 0) {
+      return jsonResponse({
+        ok: false,
+        conflict: true,
+        error: "La mesa fue reiniciada en otro dispositivo.",
+        server_table: {
+          mesa_id: mesaId, version: 0, status: "libre", comensales: 1, items: {},
+          fecha_apertura: null, hora_apertura_corta: null, updated_by_device_id: null, updated_by_alias: null
+        }
+      }, 409);
+    }
+
+    try {
+      await env.DB.prepare(`
+        INSERT INTO active_tables (
+          tenant_id, mesa_id, version, status, comensales, items_json,
+          fecha_apertura, hora_apertura_corta, updated_by_device_id, updated_by_alias, updated_at
+        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      `).bind(
+        auth.tenant_id, mesaId, status, comensales, itemsJson,
+        fechaApertura, horaApertura, auth.device_id, auth.device_alias
+      ).run();
+
+      const inserted = await env.DB.prepare(`
+        SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+               updated_by_device_id, updated_by_alias, updated_at
+        FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+      `).bind(auth.tenant_id, mesaId).first();
+      return jsonResponse({ ok: true, table: formatTableRow(inserted) });
+    } catch (_) {
+      const raced = await env.DB.prepare(`
+        SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+               updated_by_device_id, updated_by_alias, updated_at
+        FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+      `).bind(auth.tenant_id, mesaId).first();
+      return jsonResponse({
+        ok: false,
+        conflict: true,
+        error: `Conflicto: ${raced?.updated_by_alias || "otro dispositivo"} modificó ${mesaId}.`,
+        server_table: formatTableRow(raced)
+      }, 409);
+    }
+  }
+
+  // Atomic optimistic concurrency update: succeeds only if version matches expectedVersion
+  const upd = await env.DB.prepare(`
+    UPDATE active_tables
+    SET version = version + 1,
+        status = ?,
+        comensales = ?,
+        items_json = ?,
+        fecha_apertura = ?,
+        hora_apertura_corta = ?,
+        updated_by_device_id = ?,
+        updated_by_alias = ?,
+        updated_at = datetime('now')
+    WHERE tenant_id = ? AND mesa_id = ? AND version = ?
+  `).bind(
+    status, comensales, itemsJson, fechaApertura, horaApertura,
+    auth.device_id, auth.device_alias, auth.tenant_id, mesaId, expectedVersion
+  ).run();
+
+  if (!upd?.meta?.changes) {
+    const latest = await env.DB.prepare(`
+      SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+             updated_by_device_id, updated_by_alias, updated_at
+      FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+    `).bind(auth.tenant_id, mesaId).first();
+    return jsonResponse({
+      ok: false,
+      conflict: true,
+      error: `Conflicto: ${latest?.updated_by_alias || "otro dispositivo"} actualizó ${mesaId}.`,
+      server_table: formatTableRow(latest)
+    }, 409);
+  }
+
+  const updated = await env.DB.prepare(`
+    SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+           updated_by_device_id, updated_by_alias, updated_at
+    FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+  `).bind(auth.tenant_id, mesaId).first();
+  return jsonResponse({ ok: true, table: formatTableRow(updated) });
+}
+
+async function handleCloseTableState(payload, auth, env) {
+  const mesaId = String(payload.mesa_id || "").trim();
+  if (!mesaId) return jsonResponse({ ok: false, error: "mesa_id es obligatorio." }, 400);
+  const expectedVersion = Number(payload.expected_version ?? 0);
+
+  const current = await env.DB.prepare(`
+    SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+           updated_by_device_id, updated_by_alias, updated_at
+    FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+  `).bind(auth.tenant_id, mesaId).first();
+
+  if (!current) {
+    await env.DB.prepare(`
+      INSERT INTO active_tables (
+        tenant_id, mesa_id, version, status, comensales, items_json,
+        fecha_apertura, hora_apertura_corta, updated_by_device_id, updated_by_alias, updated_at
+      ) VALUES (?, ?, 1, 'libre', 1, '{}', NULL, NULL, ?, ?, datetime('now'))
+    `).bind(auth.tenant_id, mesaId, auth.device_id, auth.device_alias).run();
+    return jsonResponse({
+      ok: true,
+      table: {
+        mesa_id: mesaId, version: 1, status: "libre", comensales: 1, items: {},
+        fecha_apertura: null, hora_apertura_corta: null,
+        updated_by_device_id: auth.device_id, updated_by_alias: auth.device_alias
+      }
+    });
+  }
+
+  if (current.status === "ocupada" && Number(current.version) !== expectedVersion) {
+    return jsonResponse({
+      ok: false,
+      conflict: true,
+      error: `${current.updated_by_alias || "Otro dispositivo"} modificó ${mesaId} antes de cerrar. Revisa la cuenta actualizada.`,
+      server_table: formatTableRow(current)
+    }, 409);
+  }
+
+  const upd = await env.DB.prepare(`
+    UPDATE active_tables
+    SET version = version + 1,
+        status = 'libre',
+        comensales = 1,
+        items_json = '{}',
+        fecha_apertura = NULL,
+        hora_apertura_corta = NULL,
+        updated_by_device_id = ?,
+        updated_by_alias = ?,
+        updated_at = datetime('now')
+    WHERE tenant_id = ? AND mesa_id = ? AND version = ?
+  `).bind(auth.device_id, auth.device_alias, auth.tenant_id, mesaId, Number(current.version)).run();
+
+  if (!upd?.meta?.changes) {
+    const latest = await env.DB.prepare(`
+      SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+             updated_by_device_id, updated_by_alias, updated_at
+      FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+    `).bind(auth.tenant_id, mesaId).first();
+    return jsonResponse({
+      ok: false,
+      conflict: true,
+      error: `Conflicto al liberar ${mesaId}.`,
+      server_table: formatTableRow(latest)
+    }, 409);
+  }
+
+  const updated = await env.DB.prepare(`
+    SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+           updated_by_device_id, updated_by_alias, updated_at
+    FROM active_tables WHERE tenant_id = ? AND mesa_id = ? LIMIT 1
+  `).bind(auth.tenant_id, mesaId).first();
+  return jsonResponse({ ok: true, table: formatTableRow(updated) });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -340,6 +548,9 @@ export default {
       }
 
       const resource = url.searchParams.get("resource") || "dashboard";
+      if (resource === "tables") {
+        return await handleGetTables(auth, env);
+      }
       if (resource === "config") {
         return jsonResponse({
           ok: true,
@@ -396,6 +607,14 @@ export default {
             return jsonResponse({ ok: true, role: "local_admin" });
           }
           return jsonResponse({ ok: false, error: "Contraseña o PIN incorrecto." }, 401);
+        }
+
+        if (payload.action === "sync_table_state") {
+          return await handleSyncTableState(payload, auth, env);
+        }
+
+        if (payload.action === "close_table_state") {
+          return await handleCloseTableState(payload, auth, env);
         }
 
         // Stamp authoritative tenant metadata server-side before forwarding to Databricks Volumes
