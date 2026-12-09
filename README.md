@@ -86,8 +86,8 @@ The analytical lakehouse runs in Unity Catalog (`pos_lakehouse.core`) across fou
 Provides low-latency multi-tenant orchestration within the **Cloudflare Free Tier**:
 - **Product Activation & Device Capping**: Validates activation codes against per-stall device caps (`max_dispositivos`, e.g. 3 terminals), issues device Bearer tokens, and throttles `last_seen_at` D1 writes to once every 5 minutes per terminal.
 - **Two-Tier Admin Auth**: Separates Local Stall Admin (`admin_pin` for Contaduría) from Master Super-Admin (`SUPER_ADMIN_KEY` for onboarding stalls, issuing/disabling keys, revoking devices, and pushing remote catalog/table updates).
-- **Optimistic Real-Time Table Sync**: Atomic SQL updates (`WHERE tenant_id = ? AND mesa_id = ? AND version = ?`) return `409 Conflict` with the authoritative server table whenever two terminals collide.
+- **Optimistic Real-Time Table & Closeout Sync**: Atomic SQL updates (`WHERE tenant_id = ? AND mesa_id = ? AND version = ?`) return `409 Conflict` with the authoritative server table whenever two terminals collide. Daily closeouts (`daily_orders`) and variable expenses (`daily_expenses`) synchronize in real time across stall terminals using primary-key idempotency, 120-second duplicate expense detection, tombstone deletions, and Worker-side Databricks deduplication so shared closeouts never create duplicate records.
 
 ### 3. Operational POS & PWA (`index.html`, `sw.js`, `pwa/`)
 
-Offline-first mobile PWA (Tailwind CSS, Dexie.js/IndexedDB, Chart.js) featuring high-contrast inputs, collapsible on-demand chart accordions, default tap-to-customize product flows, modular 3-tab fixed expenses (`Rentas`, `Sueldos`, `Suscripciones`), live multi-device table indicators, and an event-driven background sync outbox.
+Offline-first mobile PWA (Tailwind CSS, Dexie.js/IndexedDB, Chart.js) featuring high-contrast inputs, collapsible on-demand chart accordions, default tap-to-customize product flows, modular 3-tab fixed expenses (`Rentas`, `Sueldos`, `Suscripciones`), live multi-device table and closeout indicators with duplicate expense protection, and an event-driven background sync outbox.

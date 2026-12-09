@@ -56,3 +56,41 @@ CREATE TABLE IF NOT EXISTS active_tables (
 
 CREATE INDEX IF NOT EXISTS idx_devices_tenant_active ON devices(tenant_id, active);
 CREATE INDEX IF NOT EXISTS idx_codes_tenant_active ON activation_codes(tenant_id, active);
+
+-- Ephemeral real-time operational closeout tables (pruned after Databricks ingestion)
+CREATE TABLE IF NOT EXISTS daily_orders (
+  tenant_id TEXT NOT NULL,
+  orden_id TEXT NOT NULL,
+  fecha_operativa TEXT NOT NULL,
+  order_json TEXT NOT NULL,
+  origin_device_id TEXT NOT NULL,
+  origin_device_alias TEXT NOT NULL DEFAULT 'Terminal',
+  databricks_synced INTEGER NOT NULL DEFAULT 0,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  deleted_by_device_id TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (tenant_id, orden_id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)
+);
+
+CREATE TABLE IF NOT EXISTS daily_expenses (
+  tenant_id TEXT NOT NULL,
+  gasto_id TEXT NOT NULL,
+  fecha_operativa TEXT NOT NULL,
+  concepto TEXT NOT NULL,
+  concepto_norm TEXT NOT NULL,
+  monto REAL NOT NULL,
+  creado_en TEXT NOT NULL,
+  origin_device_id TEXT NOT NULL,
+  origin_device_alias TEXT NOT NULL DEFAULT 'Terminal',
+  databricks_synced INTEGER NOT NULL DEFAULT 0,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  deleted_by_device_id TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (tenant_id, gasto_id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_orders_tenant_fecha ON daily_orders(tenant_id, fecha_operativa, deleted);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_tenant_fecha ON daily_expenses(tenant_id, fecha_operativa, deleted);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_dedupe ON daily_expenses(tenant_id, fecha_operativa, deleted, concepto_norm);

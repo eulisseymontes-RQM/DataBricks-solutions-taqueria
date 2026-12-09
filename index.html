@@ -146,6 +146,7 @@
         <div class="flex items-center gap-2 flex-wrap">
           <span id="label-fecha-operativa-hoy" class="text-sm font-black text-white font-mono">----</span>
           <span id="badge-estado-sync" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600/60">Local</span>
+          <span id="pill-sync-corte" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">⚪ Solo local</span>
         </div>
         <span id="badge-cancelaciones-pendientes" class="hidden text-[10px] text-red-400 font-bold block">0 bajas pendientes</span>
       </div>
@@ -183,7 +184,7 @@
       <div class="flex gap-1.5">
         <input type="text" id="corte-gasto-concepto" placeholder="Concepto (ej. Hielo, gas, tortillas)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
         <input type="number" step="0.01" inputmode="decimal" id="corte-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 pos-input rounded-lg px-2 py-2 text-xs font-bold text-right">
-        <button onclick="agregarGastoDiaDesde('corte')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+        <button id="btn-corte-agregar-gasto" onclick="agregarGastoDiaDesde('corte')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
       </div>
       <div id="corte-lista-gastos-dia" class="space-y-1.5"></div>
     </div>
@@ -565,7 +566,7 @@
           <div id="salidas-gasto-dia-form" class="flex gap-1.5">
             <input type="text" id="salidas-gasto-concepto" placeholder="Concepto (ej. Gas, hielo, tortillas)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
             <input type="number" step="0.01" inputmode="decimal" id="salidas-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 pos-input rounded-lg px-2 py-2 text-xs font-bold text-right">
-            <button onclick="agregarGastoDiaDesde('salidas')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+            <button id="btn-salidas-agregar-gasto" onclick="agregarGastoDiaDesde('salidas')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
           </div>
           <div id="lista-gastos-dia-salidas" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
         </div>
@@ -1397,6 +1398,7 @@
         cerrarModalActivacion();
         alert(`Dispositivo activado en ${tenantState.nombre} (${tenantState.tenant_id}).`);
         sincronizarMesasDesdeServidor();
+        sincronizarCierreDesdeServidor();
         ejecutarSyncSilencioso("activated");
       } catch (err) {
         errEl.innerText = err.message || "No se pudo activar el dispositivo.";
@@ -1486,7 +1488,7 @@
 
       const ordenesExpiradas = await db.ordenes
         .where("fecha_operativa").notEqual(hoyCDMX)
-        .filter(o => o.sync_status === 0 && (o.ghost_sent ?? 0) === 0)
+        .filter(o => o.sync_status === 0 && (o.ghost_sent ?? 0) === 0 && !o.es_remoto)
         .toArray();
       const cancelacionesExpiradas = await db.cancelaciones_pendientes
         .where("fecha_operativa").notEqual(hoyCDMX)
@@ -1509,7 +1511,7 @@
 
       const gastosExpirados = await db.gastos_dia_locales
         .where("fecha_operativa").notEqual(hoyCDMX)
-        .filter(g => g.sync_status === 0 && (g.ghost_sent ?? 0) === 0)
+        .filter(g => g.sync_status === 0 && (g.ghost_sent ?? 0) === 0 && !g.es_remoto)
         .toArray();
       const gastosEliminadosExp = await db.gastos_dia_eliminados_pendientes
         .where("fecha_operativa").notEqual(hoyCDMX)
@@ -1557,10 +1559,12 @@
       window.addEventListener("online", () => {
         sincronizarConfigRemota();
         sincronizarMesasDesdeServidor();
+        sincronizarCierreDesdeServidor();
         ejecutarSyncSilencioso("online");
       });
       window.addEventListener("offline", () => {
         actualizarPillSyncMesas();
+        actualizarPillSyncCorte();
       });
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
@@ -1568,6 +1572,7 @@
         } else {
           sincronizarConfigRemota();
           sincronizarMesasDesdeServidor();
+          sincronizarCierreDesdeServidor();
           ejecutarSyncSilencioso("resume");
         }
       });
@@ -1589,12 +1594,14 @@
       renderizarTodo();
       await actualizarBadgeSyncCorte();
       iniciarSyncMesasTiempoReal();
+      iniciarSyncCierreTiempoReal();
 
       if (obtenerSyncUrl() && !obtenerDeviceToken()) {
         abrirModalActivacion("Activa este dispositivo con tu clave de producto para conectar al servidor.");
       } else {
         await sincronizarConfigRemota();
         await sincronizarMesasDesdeServidor();
+        await sincronizarCierreDesdeServidor();
         await ejecutarSyncSilencioso("startup");
       }
     }
@@ -1852,6 +1859,283 @@
       } finally {
         actualizarPillSyncMesas();
       }
+    }
+
+    // Real-time daily closeout (Cierre Hoy) synchronization via Cloudflare D1 with strict deduplication
+    let syncCierreTimer = null;
+    let syncCierreEnCurso = false;
+    let gastoEnvioEnCurso = false;
+
+    function normalizarConceptoGasto(texto) {
+      return String(texto || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function actualizarPillSyncCorte(estadoForzado = null) {
+      const pill = document.getElementById("pill-sync-corte");
+      if (!pill) return;
+      if (!estaDispositivoActivado()) {
+        pill.innerText = "⚪ Solo local";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700";
+        return;
+      }
+      if (navigator.onLine === false) {
+        pill.innerText = "🟠 Offline";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        return;
+      }
+      if (estadoForzado === "syncing") {
+        pill.innerText = "🟡 Sincronizando...";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        return;
+      }
+      pill.innerText = "🟢 Cierre en vivo";
+      pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+    }
+
+    async function pushOrdenAD1(orden) {
+      if (!estaDispositivoActivado() || navigator.onLine === false || !orden?.orden_id) return { ok: false, offline: true };
+      try {
+        const res = await fetch(obtenerSyncUrl(), {
+          method: "POST",
+          headers: construirHeadersWorker({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ action: "upsert_daily_order", order: orden })
+        });
+        if (res.status === 401) {
+          localStorage.removeItem("pos_device_token");
+          aplicarIdentidadTenantUI();
+          actualizarPillSyncCorte();
+          return { ok: false, unauthorized: true };
+        }
+        return await res.json().catch(() => ({ ok: res.ok }));
+      } catch (_) {
+        return { ok: false, offline: true };
+      }
+    }
+
+    async function eliminarOrdenEnD1(ordenId, fechaOperativa) {
+      if (!estaDispositivoActivado() || navigator.onLine === false || !ordenId) return { ok: false, offline: true };
+      try {
+        const res = await fetch(obtenerSyncUrl(), {
+          method: "POST",
+          headers: construirHeadersWorker({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            action: "delete_daily_order",
+            orden_id: ordenId,
+            fecha_operativa: fechaOperativa || fechaOperativaActiva
+          })
+        });
+        return await res.json().catch(() => ({ ok: res.ok }));
+      } catch (_) {
+        return { ok: false, offline: true };
+      }
+    }
+
+    async function pushGastoAD1(gasto, allowDuplicate = false) {
+      if (!estaDispositivoActivado() || navigator.onLine === false || !gasto?.gasto_id) return { ok: false, offline: true };
+      try {
+        const res = await fetch(obtenerSyncUrl(), {
+          method: "POST",
+          headers: construirHeadersWorker({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            action: "upsert_daily_expense",
+            expense: gasto,
+            allow_duplicate: Boolean(allowDuplicate)
+          })
+        });
+        if (res.status === 401) {
+          localStorage.removeItem("pos_device_token");
+          aplicarIdentidadTenantUI();
+          actualizarPillSyncCorte();
+          return { ok: false, unauthorized: true };
+        }
+        const data = await res.json().catch(() => ({ ok: res.ok }));
+        if (res.status === 409 && data.duplicate_warning) {
+          return { ok: false, duplicate_warning: true, error: data.error, existing_expense: data.existing_expense };
+        }
+        return data;
+      } catch (_) {
+        return { ok: false, offline: true };
+      }
+    }
+
+    async function eliminarGastoEnD1(gastoId, fechaOperativa) {
+      if (!estaDispositivoActivado() || navigator.onLine === false || !gastoId) return { ok: false, offline: true };
+      try {
+        const res = await fetch(obtenerSyncUrl(), {
+          method: "POST",
+          headers: construirHeadersWorker({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            action: "delete_daily_expense",
+            gasto_id: gastoId,
+            fecha_operativa: fechaOperativa || fechaOperativaActiva
+          })
+        });
+        return await res.json().catch(() => ({ ok: res.ok }));
+      } catch (_) {
+        return { ok: false, offline: true };
+      }
+    }
+
+    async function sincronizarCierreDesdeServidor(forzarRender = false) {
+      actualizarPillSyncCorte();
+      if (!estaDispositivoActivado() || navigator.onLine === false || document.hidden) return;
+      if (syncCierreEnCurso) return;
+      syncCierreEnCurso = true;
+      actualizarPillSyncCorte("syncing");
+
+      try {
+        const res = await fetch(`${obtenerSyncUrl()}?resource=cierre&fecha=${encodeURIComponent(fechaOperativaActiva)}`, {
+          method: "GET",
+          headers: construirHeadersWorker()
+        });
+        if (res.status === 401) {
+          localStorage.removeItem("pos_device_token");
+          aplicarIdentidadTenantUI();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.ok) return;
+
+        let huboCambios = false;
+
+        // Refresh open tables included in the same payload so "Por Cobrar (Mesas)" stays accurate
+        if (Array.isArray(data.tables)) {
+          for (const st of data.tables) {
+            const local = estadoMesas[st.mesa_id];
+            const localVer = Number(local?.server_version || 0);
+            const serverVer = Number(st.version || 0);
+            if (!local || serverVer > localVer) {
+              await aplicarTablaServidorLocalmente(st);
+              huboCambios = true;
+            }
+          }
+        }
+
+        const myDeviceId = obtenerMetadataDispositivo().device_id;
+
+        // Apply server tombstones first so deleted orders/expenses never resurrect across devices
+        const deletedOrders = Array.isArray(data.deleted_order_ids) ? data.deleted_order_ids : [];
+        for (const delId of deletedOrders) {
+          const existe = await db.ordenes.get(delId);
+          if (existe) {
+            await db.ordenes.delete(delId);
+            huboCambios = true;
+          }
+        }
+
+        const deletedExpenses = Array.isArray(data.deleted_expense_ids) ? data.deleted_expense_ids : [];
+        for (const delGId of deletedExpenses) {
+          const existe = await db.gastos_dia_locales.get(delGId);
+          if (existe) {
+            await db.gastos_dia_locales.delete(delGId);
+            huboCambios = true;
+          }
+        }
+
+        // Merge daily closed orders from peer devices without letting peers re-upload them
+        const cancelacionesLocales = new Set((await db.cancelaciones_pendientes.toArray()).map(c => c.orden_id));
+        const serverOrders = Array.isArray(data.orders) ? data.orders : [];
+        const serverOrderIds = new Set(deletedOrders);
+        for (const so of serverOrders) {
+          if (!so?.orden_id) continue;
+          serverOrderIds.add(so.orden_id);
+          if (cancelacionesLocales.has(so.orden_id)) continue;
+
+          const local = await db.ordenes.get(so.orden_id);
+          const esRemoto = Boolean(so.origin_device_id && so.origin_device_id !== myDeviceId);
+          const syncedFlag = Number(so.databricks_synced) === 1 ? 1 : 0;
+
+          if (!local) {
+            await db.ordenes.put({
+              ...so,
+              sync_status: syncedFlag,
+              ghost_sent: syncedFlag,
+              es_remoto: esRemoto,
+              origin_device_id: so.origin_device_id || so.device_metadata?.device_id || null,
+              origin_device_alias: so.origin_device_alias || so.device_metadata?.device_alias || "Terminal"
+            });
+            huboCambios = true;
+          } else if (syncedFlag === 1 && local.sync_status !== 1) {
+            await db.ordenes.update(so.orden_id, { sync_status: 1, ghost_sent: 1 });
+            huboCambios = true;
+          }
+        }
+
+        // Merge daily variable expenses (Salidas) across devices
+        const gastosElimLocales = new Set((await db.gastos_dia_eliminados_pendientes.toArray()).map(e => e.gasto_id));
+        const serverExpenses = Array.isArray(data.expenses) ? data.expenses : [];
+        const serverExpenseIds = new Set(deletedExpenses);
+        for (const se of serverExpenses) {
+          if (!se?.gasto_id) continue;
+          serverExpenseIds.add(se.gasto_id);
+          if (gastosElimLocales.has(se.gasto_id)) continue;
+
+          const local = await db.gastos_dia_locales.get(se.gasto_id);
+          const esRemoto = Boolean(se.origin_device_id && se.origin_device_id !== myDeviceId);
+          const syncedFlag = Number(se.databricks_synced) === 1 ? 1 : 0;
+
+          if (!local) {
+            await db.gastos_dia_locales.put({
+              gasto_id: se.gasto_id,
+              fecha_operativa: se.fecha_operativa,
+              concepto: se.concepto,
+              monto: Number(se.monto) || 0,
+              creado_en: se.creado_en,
+              origin_device_id: se.origin_device_id || null,
+              origin_device_alias: se.origin_device_alias || "Terminal",
+              sync_status: syncedFlag,
+              ghost_sent: syncedFlag,
+              es_remoto: esRemoto
+            });
+            huboCambios = true;
+          } else if (syncedFlag === 1 && local.sync_status !== 1) {
+            await db.gastos_dia_locales.update(se.gasto_id, { sync_status: 1, ghost_sent: 1 });
+            huboCambios = true;
+          }
+        }
+
+        // Backfill this device's own offline-created orders/expenses that D1 has not received yet
+        const ordenesLocalesHoy = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).toArray();
+        for (const lo of ordenesLocalesHoy) {
+          if (!lo.es_remoto && !serverOrderIds.has(lo.orden_id)) {
+            await pushOrdenAD1(lo);
+          }
+        }
+        const gastosLocalesHoy = await db.gastos_dia_locales.where("fecha_operativa").equals(fechaOperativaActiva).toArray();
+        for (const lg of gastosLocalesHoy) {
+          if (!lg.es_remoto && !serverExpenseIds.has(lg.gasto_id)) {
+            await pushGastoAD1(lg, true);
+          }
+        }
+
+        if (huboCambios || forzarRender) {
+          if (!document.getElementById("vista-corte").classList.contains("hidden")) {
+            await cargarCorteDelDia();
+          }
+          if (!document.getElementById("vista-contaduria").classList.contains("hidden") && esModoAdminActivo()) {
+            await renderizarListaGastosDiaSalidas();
+            await actualizarResumenContaduria();
+          }
+        }
+        await actualizarBadgeSyncCorte();
+      } catch (_) {
+        // Ignore transient poll errors; local IndexedDB data remains authoritative until next sync
+      } finally {
+        syncCierreEnCurso = false;
+        actualizarPillSyncCorte();
+      }
+    }
+
+    function iniciarSyncCierreTiempoReal() {
+      if (syncCierreTimer) clearInterval(syncCierreTimer);
+      actualizarPillSyncCorte();
+      syncCierreTimer = setInterval(() => {
+        const enCorte = !document.getElementById("vista-corte").classList.contains("hidden");
+        if (enCorte && !document.hidden && navigator.onLine !== false && estaDispositivoActivado()) {
+          sincronizarCierreDesdeServidor();
+        }
+      }, 10000);
     }
 
     async function abrirOrdenDeMesa(nombreMesa) {
@@ -2531,7 +2815,7 @@
         }
       }
 
-      await db.ordenes.add({
+      const nuevaOrden = {
         orden_id: `ord_${Date.now()}_${deviceMeta.device_id}`,
         fecha_operativa: tCierre.fecha_operativa,
         hora_apertura_cdmx: snapshotHoraAp,
@@ -2545,9 +2829,13 @@
         cambio_entregado: Math.max(0, recibido - total),
         productos: productosDetalle,
         device_metadata: deviceMeta,
+        origin_device_id: deviceMeta.device_id,
+        origin_device_alias: deviceMeta.device_alias,
+        es_remoto: false,
         sync_status: 0,
         ghost_sent: 0
-      });
+      };
+      await db.ordenes.add(nuevaOrden);
 
       const versionActual = Number(estadoMesas[mesaActual]?.server_version || 0);
       estadoMesas[mesaActual] = {
@@ -2559,7 +2847,9 @@
       cerrarModalCobro();
       if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
       irAMapaMesas();
-      ejecutarSyncSilencioso("order_closed");
+      pushOrdenAD1(nuevaOrden).finally(() => {
+        ejecutarSyncSilencioso("order_closed");
+      });
     }
 
     // Daily closeout table, cancellations, and Cloudflare JSON batch sync
@@ -2606,8 +2896,19 @@
       if (!reg) return;
 
       if (reg.sync_status === 0) {
-        if (!confirm(`¿Borrar orden local de ${reg.mesa} ($${reg.total})?`)) return;
+        if (!confirm(`¿Borrar orden de ${reg.mesa} ($${reg.total})?`)) return;
         await db.ordenes.delete(ordenId);
+        const d1Del = await eliminarOrdenEnD1(reg.orden_id, reg.fecha_operativa);
+        if (d1Del?.databricks_synced === 1) {
+          await db.cancelaciones_pendientes.put({
+            orden_id: reg.orden_id,
+            fecha_operativa: reg.fecha_operativa,
+            mesa: reg.mesa,
+            monto_cancelado: reg.total,
+            cancelado_en: obtenerTiempoCDMX().iso_cdmx,
+            ghost_sent: 0
+          });
+        }
       } else {
         if (!confirm(`Esta orden de ${reg.mesa} ($${reg.total}) ya está en la Base.\n¿Borrar del balance y agendar baja para el próximo envío?`)) return;
         await db.cancelaciones_pendientes.put({
@@ -2619,6 +2920,7 @@
           ghost_sent: 0
         });
         await db.ordenes.delete(ordenId);
+        await eliminarOrdenEnD1(reg.orden_id, reg.fecha_operativa);
       }
       await cargarCorteDelDia();
       ejecutarSyncSilencioso("order_deleted");
@@ -2641,19 +2943,26 @@
       if (ordenesHoy.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="px-3 py-6 text-center text-slate-500 italic">Sin cuentas cerradas registradas hoy.</td></tr>`;
       } else {
-        ordenesHoy.reverse().forEach(o => {
+        const ordenesOrdenadas = ordenesHoy.slice().sort((a, b) => {
+          const fcA = String(a.fecha_cierre || "");
+          const fcB = String(b.fecha_cierre || "");
+          if (fcB !== fcA) return fcB.localeCompare(fcA);
+          return String(b.orden_id || "").localeCompare(String(a.orden_id || ""));
+        });
+        ordenesOrdenadas.forEach(o => {
           ventaTotal += o.total;
           totalComensales += o.comensales;
           const horaTexto = o.hora_cierre_cdmx || o.fecha_cierre.substring(11, 16);
           const resumen = o.productos.map(p => `${p.cantidad}x ${p.nombre}`).join(", ");
+          const aliasOrigen = o.origin_device_alias || o.device_metadata?.device_alias || "Terminal";
 
           const tr = document.createElement("tr");
           tr.className = "hover:bg-slate-800/60 active:bg-slate-800 cursor-pointer transition";
           tr.onclick = () => mostrarDetalleOrden(o.orden_id);
           tr.innerHTML = `
             <td class="px-2 py-2 sm:p-2.5 font-mono text-white whitespace-nowrap">${horaTexto}</td>
-            <td class="px-2 py-2 sm:p-2.5 font-semibold whitespace-nowrap">${o.mesa} <span class="text-[10px] text-slate-400 block">${o.comensales} pers.</span></td>
-            <td class="px-2 py-2 sm:p-2.5 text-slate-300 max-w-[100px] sm:max-w-[160px] truncate">${resumen}</td>
+            <td class="px-2 py-2 sm:p-2.5 font-semibold whitespace-nowrap">${escaparHTML(o.mesa)} <span class="text-[10px] text-slate-400 block">${o.comensales} pers. • 📱 ${escaparHTML(aliasOrigen)}</span></td>
+            <td class="px-2 py-2 sm:p-2.5 text-slate-300 max-w-[100px] sm:max-w-[160px] truncate">${escaparHTML(resumen)}</td>
             <td class="px-2 py-2 sm:p-2.5 font-bold text-right text-emerald-400 whitespace-nowrap">$${o.total.toFixed(2)}</td>
             <td class="px-2 py-2 sm:p-2.5 text-center whitespace-nowrap">
               <span class="px-1.5 py-0.5 text-[9px] font-bold rounded ${o.sync_status === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
@@ -2661,7 +2970,7 @@
               </span>
             </td>
             <td class="px-2 py-2 sm:p-2.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-              <button onclick="eliminarRegistroDeCierre('${o.orden_id}', event)" class="px-2.5 py-1.5 bg-red-500/20 text-red-300 rounded-lg text-xs font-bold active:scale-90">🗑️</button>
+              <button onclick="eliminarRegistroDeCierre('${escaparHTML(o.orden_id)}', event)" class="px-2.5 py-1.5 bg-red-500/20 text-red-300 rounded-lg text-xs font-bold active:scale-90">🗑️</button>
             </td>
           `;
           tbody.appendChild(tr);
@@ -2674,6 +2983,7 @@
       document.getElementById("metric-personas-atendidas").innerText = `${totalComensales}`;
       await renderizarGastosDiaEnCorte();
       await actualizarBadgeSyncCorte();
+      actualizarPillSyncCorte();
     }
 
     // Builds the nested closeout JSON payload ingested by Databricks Auto Loader
@@ -2917,14 +3227,14 @@
         const t = obtenerTiempoCDMX();
         const deltaOrdenes = await db.ordenes
           .where("fecha_operativa").equals(t.fecha_operativa)
-          .filter(o => o.sync_status === 0 && (o.ghost_sent ?? 0) === 0)
+          .filter(o => o.sync_status === 0 && (o.ghost_sent ?? 0) === 0 && !o.es_remoto)
           .toArray();
         const deltaCancelaciones = await db.cancelaciones_pendientes
           .filter(c => (c.ghost_sent ?? 0) === 0)
           .toArray();
         const deltaGastos = await db.gastos_dia_locales
           .where("fecha_operativa").equals(t.fecha_operativa)
-          .filter(g => g.sync_status === 0 && (g.ghost_sent ?? 0) === 0)
+          .filter(g => g.sync_status === 0 && (g.ghost_sent ?? 0) === 0 && !g.es_remoto)
           .toArray();
         const deltaGastosElim = await db.gastos_dia_eliminados_pendientes
           .filter(g => (g.ghost_sent ?? 0) === 0)
@@ -2992,6 +3302,9 @@
 
     async function sincronizarConServidor() {
       await verificarCambioDeDiaAutomatico();
+      if (estaDispositivoActivado() && navigator.onLine !== false) {
+        await sincronizarCierreDesdeServidor();
+      }
       const pendientes = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).filter(o => o.sync_status === 0).toArray();
       const cancelaciones = await db.cancelaciones_pendientes.toArray();
       const gastosPend = await db.gastos_dia_locales.where("fecha_operativa").equals(fechaOperativaActiva).filter(g => g.sync_status === 0).toArray();
@@ -4369,8 +4682,10 @@
 
     // Shared Daily Variable Expenses (Gastos del Día) used in both Cierre Hoy and Contaduría -> Salidas
     async function agregarGastoDiaDesde(origen) {
+      if (gastoEnvioEnCurso) return;
       const conceptoEl = document.getElementById(origen === "corte" ? "corte-gasto-concepto" : "salidas-gasto-concepto");
       const montoEl = document.getElementById(origen === "corte" ? "corte-gasto-monto" : "salidas-gasto-monto");
+      const btnEl = document.getElementById(origen === "corte" ? "btn-corte-agregar-gasto" : "btn-salidas-agregar-gasto");
       const concepto = conceptoEl.value.trim();
       const monto = parseFloat(montoEl.value);
 
@@ -4379,37 +4694,100 @@
         return;
       }
 
-      await verificarCambioDeDiaAutomatico();
-      const deviceMeta = obtenerMetadataDispositivo();
-      const t = obtenerTiempoCDMX();
-
-      await db.gastos_dia_locales.add({
-        gasto_id: `gasto_${Date.now()}_${deviceMeta.device_id}`,
-        fecha_operativa: t.fecha_operativa,
-        concepto,
-        monto,
-        creado_en: t.iso_cdmx,
-        sync_status: 0,
-        ghost_sent: 0
-      });
-
-      conceptoEl.value = "";
-      montoEl.value = "";
-      await renderizarGastosDiaEnCorte();
-      if (esModoAdminActivo()) {
-        await renderizarListaGastosDiaSalidas();
-        await actualizarResumenContaduria();
+      gastoEnvioEnCurso = true;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerText = "⏳";
       }
-      await actualizarBadgeSyncCorte();
-      ejecutarSyncSilencioso("expense_added");
+
+      try {
+        await verificarCambioDeDiaAutomatico();
+        const deviceMeta = obtenerMetadataDispositivo();
+        const t = obtenerTiempoCDMX();
+        const conceptoNorm = normalizarConceptoGasto(concepto);
+        let allowDuplicate = false;
+
+        // Local 120-second duplicate expense guard (works offline as well)
+        const gastosHoy = await db.gastos_dia_locales.where("fecha_operativa").equals(t.fecha_operativa).toArray();
+        const ahoraMs = Date.now();
+        const dupLocal = gastosHoy.find(g => {
+          const ts = g.creado_ms || Date.parse(g.creado_en) || 0;
+          return normalizarConceptoGasto(g.concepto) === conceptoNorm
+            && Math.abs(Number(g.monto) - monto) < 0.005
+            && (ahoraMs - ts) <= 120000;
+        });
+
+        if (dupLocal) {
+          const aliasDup = dupLocal.origin_device_alias || "este dispositivo";
+          const confirmar = confirm(`⚠️ Posible salida duplicada:\n\n"${dupLocal.concepto}" por $${Number(dupLocal.monto).toFixed(2)} ya fue registrada (${aliasDup}) hace menos de 2 minutos.\n\n¿Seguro que deseas registrarla OTRA VEZ?`);
+          if (!confirmar) return;
+          allowDuplicate = true;
+        }
+
+        const nuevoGasto = {
+          gasto_id: `gasto_${Date.now()}_${deviceMeta.device_id}`,
+          fecha_operativa: t.fecha_operativa,
+          concepto,
+          monto,
+          creado_en: t.iso_cdmx,
+          creado_ms: Date.now(),
+          origin_device_id: deviceMeta.device_id,
+          origin_device_alias: deviceMeta.device_alias,
+          es_remoto: false,
+          sync_status: 0,
+          ghost_sent: 0
+        };
+
+        // Cross-device server check before saving locally to avoid race-condition duplicate Salidas
+        if (estaDispositivoActivado() && navigator.onLine !== false) {
+          const d1Res = await pushGastoAD1(nuevoGasto, allowDuplicate);
+          if (d1Res && d1Res.duplicate_warning) {
+            const ex = d1Res.existing_expense || {};
+            const confirmarRemoto = confirm(`⚠️ Salida ya registrada en otro dispositivo:\n\n"${ex.concepto || concepto}" por $${Number(ex.monto ?? monto).toFixed(2)} fue capturada por ${ex.origin_device_alias || "otro dispositivo"} hace menos de 2 minutos.\n\n¿Seguro que quieres registrarla de todos modos?`);
+            if (!confirmarRemoto) {
+              conceptoEl.value = "";
+              montoEl.value = "";
+              await sincronizarCierreDesdeServidor(true);
+              return;
+            }
+            await pushGastoAD1(nuevoGasto, true);
+          }
+        }
+
+        await db.gastos_dia_locales.put(nuevoGasto);
+        conceptoEl.value = "";
+        montoEl.value = "";
+        await renderizarGastosDiaEnCorte();
+        if (esModoAdminActivo()) {
+          await renderizarListaGastosDiaSalidas();
+          await actualizarResumenContaduria();
+        }
+        await actualizarBadgeSyncCorte();
+        ejecutarSyncSilencioso("expense_added");
+      } finally {
+        gastoEnvioEnCurso = false;
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = "+";
+        }
+      }
     }
 
     async function eliminarGastoDia(gastoId) {
       const reg = await db.gastos_dia_locales.get(gastoId);
+      const fechaGasto = reg?.fecha_operativa || fechaOperativaActiva;
       if (reg) {
         if (reg.sync_status === 0) {
-          if (!confirm(`¿Borrar gasto local "${reg.concepto}" ($${reg.monto})?`)) return;
+          if (!confirm(`¿Borrar gasto "${reg.concepto}" ($${reg.monto})?`)) return;
           await db.gastos_dia_locales.delete(gastoId);
+          const d1Del = await eliminarGastoEnD1(gastoId, fechaGasto);
+          if (d1Del?.databricks_synced === 1) {
+            await db.gastos_dia_eliminados_pendientes.put({
+              gasto_id: reg.gasto_id,
+              fecha_operativa: reg.fecha_operativa,
+              ghost_sent: 0
+            });
+          }
         } else {
           if (!confirm(`Este gasto "${reg.concepto}" ya está en la Base.\n¿Borrarlo del balance y agendar baja para el próximo envío?`)) return;
           await db.gastos_dia_eliminados_pendientes.put({
@@ -4418,6 +4796,7 @@
             ghost_sent: 0
           });
           await db.gastos_dia_locales.delete(gastoId);
+          await eliminarGastoEnD1(gastoId, fechaGasto);
         }
       } else {
         if (!confirm("¿Agendar la eliminación de este gasto ya guardado en el servidor?")) return;
@@ -4426,6 +4805,7 @@
           fecha_operativa: fechaOperativaActiva,
           ghost_sent: 0
         });
+        await eliminarGastoEnD1(gastoId, fechaGasto);
       }
 
       await renderizarGastosDiaEnCorte();
@@ -4452,13 +4832,21 @@
         return;
       }
 
-      gastosHoy.slice().reverse().forEach(g => {
+      const ordenados = gastosHoy.slice().sort((a, b) => {
+        const ca = String(a.creado_en || "");
+        const cb = String(b.creado_en || "");
+        if (cb !== ca) return cb.localeCompare(ca);
+        return String(b.gasto_id || "").localeCompare(String(a.gasto_id || ""));
+      });
+
+      ordenados.forEach(g => {
+        const aliasHtml = g.origin_device_alias ? ` <span class="text-slate-400 font-normal">• 📱 ${escaparHTML(g.origin_device_alias)}</span>` : "";
         const row = document.createElement("div");
         row.className = "flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800 text-xs gap-2";
         row.innerHTML = `
           <div class="min-w-0">
             <span class="text-slate-200 font-semibold truncate block">${escaparHTML(g.concepto)}</span>
-            <span class="text-[9px] font-bold ${g.sync_status === 1 ? 'text-emerald-400' : 'text-amber-400'}">${g.sync_status === 1 ? 'En Base' : 'Local'}</span>
+            <span class="text-[9px] font-bold ${g.sync_status === 1 ? 'text-emerald-400' : 'text-amber-400'}">${g.sync_status === 1 ? 'En Base' : 'Local'}${aliasHtml}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="font-black text-red-300">$${Number(g.monto).toLocaleString('es-MX', {minimumFractionDigits: 2})}</span>
@@ -4501,6 +4889,8 @@
               fecha_operativa: g.fecha_operativa,
               concepto: g.concepto,
               monto: Number(g.monto) || 0,
+              creado_en: g.creado_en || "",
+              origin_device_alias: g.origin_device_alias || null,
               origen: g.sync_status === 1 ? "Base" : "Local"
             });
           }
@@ -4516,7 +4906,7 @@
       const incluyeHoy = clave === obtenerClaveHoyParaTipo(tipo);
       document.getElementById("salidas-gasto-dia-form").classList.toggle("hidden", !incluyeHoy);
       document.getElementById("salidas-gasto-dia-nota").innerText = incluyeHoy
-        ? "Gastos variables de hoy; sincronizados con Cierre Hoy y el servidor."
+        ? "Gastos variables de hoy; sincronizados en vivo con Cierre Hoy y el servidor."
         : `Mostrando gastos históricos guardados en servidor para ${clave}.`;
 
       const registros = await obtenerGastosDiaParaPeriodo(tipo, clave);
@@ -4530,13 +4920,21 @@
         return;
       }
 
-      registros.slice().reverse().forEach(g => {
+      const ordenados = registros.slice().sort((a, b) => {
+        const ca = String(a.creado_en || "");
+        const cb = String(b.creado_en || "");
+        if (cb !== ca) return cb.localeCompare(ca);
+        return String(b.gasto_id || "").localeCompare(String(a.gasto_id || ""));
+      });
+
+      ordenados.forEach(g => {
+        const aliasTxt = g.origin_device_alias ? ` • 📱 ${escaparHTML(g.origin_device_alias)}` : "";
         const row = document.createElement("div");
         row.className = "flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800 text-xs gap-2";
         row.innerHTML = `
           <div class="min-w-0">
             <span class="text-slate-200 font-semibold truncate block">${escaparHTML(g.concepto)}</span>
-            <span class="text-[9px] text-slate-400">${g.fecha_operativa} • ${g.origen}</span>
+            <span class="text-[9px] text-slate-400">${g.fecha_operativa} • ${g.origen}${aliasTxt}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="font-black text-red-300">$${Number(g.monto).toLocaleString('es-MX', {minimumFractionDigits: 2})}</span>
@@ -5073,8 +5471,12 @@
       if (vista === "corte") {
         document.getElementById("vista-corte").scrollTop = 0;
         cargarCorteDelDia();
+        sincronizarCierreDesdeServidor(true);
       }
-      if (vista === "contaduria") renderizarContaduria();
+      if (vista === "contaduria") {
+        renderizarContaduria();
+        sincronizarCierreDesdeServidor(true);
+      }
       if (vista === "superadmin") cargarTenantsSuperAdmin();
     }
 

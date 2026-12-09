@@ -532,6 +532,304 @@ async function handleCloseTableState(payload, auth, env) {
   return jsonResponse({ ok: true, table: formatTableRow(updated) });
 }
 
+function getFallbackFechaCDMX() {
+  return new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
+}
+
+function normalizeConcept(text) {
+  return String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function formatDailyOrderRow(row) {
+  if (!row) return null;
+  let parsed = {};
+  try { parsed = JSON.parse(row.order_json || "{}"); } catch (_) {}
+  return {
+    ...parsed,
+    orden_id: row.orden_id,
+    fecha_operativa: row.fecha_operativa,
+    origin_device_id: row.origin_device_id || parsed.origin_device_id || parsed.device_metadata?.device_id || null,
+    origin_device_alias: row.origin_device_alias || parsed.origin_device_alias || parsed.device_metadata?.device_alias || "Terminal",
+    databricks_synced: Number(row.databricks_synced) === 1 ? 1 : 0,
+    updated_at: row.updated_at || null
+  };
+}
+
+function formatDailyExpenseRow(row) {
+  if (!row) return null;
+  return {
+    gasto_id: row.gasto_id,
+    fecha_operativa: row.fecha_operativa,
+    concepto: row.concepto,
+    monto: Number(row.monto) || 0,
+    creado_en: row.creado_en,
+    origin_device_id: row.origin_device_id || null,
+    origin_device_alias: row.origin_device_alias || "Terminal",
+    databricks_synced: Number(row.databricks_synced) === 1 ? 1 : 0,
+    updated_at: row.updated_at || null
+  };
+}
+
+// Lazily prunes D1 daily rows already synced to Databricks after 2 days to preserve free-tier storage
+async function pruneOldDailyRecords(env, tenantId) {
+  try {
+    await env.DB.prepare(`
+      DELETE FROM daily_orders
+      WHERE tenant_id = ? AND databricks_synced = 1 AND fecha_operativa < date('now', '-2 days')
+    `).bind(tenantId).run();
+    await env.DB.prepare(`
+      DELETE FROM daily_expenses
+      WHERE tenant_id = ? AND databricks_synced = 1 AND fecha_operativa < date('now', '-2 days')
+    `).bind(tenantId).run();
+  } catch (_) {}
+}
+
+async function handleGetCierreHoy(url, auth, env) {
+  const fechaParam = String(url.searchParams.get("fecha") || "").trim();
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(fechaParam) ? fechaParam : getFallbackFechaCDMX();
+
+  const [ordersRes, expensesRes, tablesRes] = await Promise.all([
+    env.DB.prepare(`
+      SELECT orden_id, fecha_operativa, order_json, origin_device_id, origin_device_alias,
+             databricks_synced, deleted, updated_at
+      FROM daily_orders
+      WHERE tenant_id = ? AND fecha_operativa = ?
+    `).bind(auth.tenant_id, fecha).all(),
+    env.DB.prepare(`
+      SELECT gasto_id, fecha_operativa, concepto, monto, creado_en,
+             origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+      FROM daily_expenses
+      WHERE tenant_id = ? AND fecha_operativa = ?
+    `).bind(auth.tenant_id, fecha).all(),
+    env.DB.prepare(`
+      SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+             updated_by_device_id, updated_by_alias, updated_at
+      FROM active_tables
+      WHERE tenant_id = ?
+    `).bind(auth.tenant_id).all()
+  ]);
+
+  const orders = [];
+  const deletedOrderIds = [];
+  for (const r of (ordersRes.results || [])) {
+    if (Number(r.deleted) === 1) deletedOrderIds.push(r.orden_id);
+    else orders.push(formatDailyOrderRow(r));
+  }
+
+  const expenses = [];
+  const deletedExpenseIds = [];
+  for (const r of (expensesRes.results || [])) {
+    if (Number(r.deleted) === 1) deletedExpenseIds.push(r.gasto_id);
+    else expenses.push(formatDailyExpenseRow(r));
+  }
+
+  const tables = (tablesRes.results || []).map(formatTableRow);
+
+  return jsonResponse({
+    ok: true,
+    fecha,
+    orders,
+    expenses,
+    deleted_order_ids: deletedOrderIds,
+    deleted_expense_ids: deletedExpenseIds,
+    tables
+  });
+}
+
+async function handleUpsertDailyOrder(payload, auth, env) {
+  const order = payload.order;
+  if (!order || !order.orden_id || !order.fecha_operativa) {
+    return jsonResponse({ ok: false, error: "Orden inválida: orden_id y fecha_operativa requeridos." }, 400);
+  }
+
+  const ordenId = String(order.orden_id).trim();
+  const fechaOperativa = String(order.fecha_operativa).trim();
+  const existing = await env.DB.prepare(`
+    SELECT orden_id, databricks_synced, deleted
+    FROM daily_orders
+    WHERE tenant_id = ? AND orden_id = ?
+    LIMIT 1
+  `).bind(auth.tenant_id, ordenId).first();
+
+  if (existing) {
+    if (Number(existing.deleted) === 1) {
+      return jsonResponse({ ok: true, deleted: true, orden_id: ordenId });
+    }
+    return jsonResponse({
+      ok: true,
+      idempotent: true,
+      orden_id: ordenId,
+      databricks_synced: Number(existing.databricks_synced) === 1 ? 1 : 0
+    });
+  }
+
+  const originId = String(order.origin_device_id || order.device_metadata?.device_id || auth.device_id);
+  const originAlias = String(order.origin_device_alias || order.device_metadata?.device_alias || auth.device_alias || "Terminal").slice(0, 60);
+  const cleanOrder = {
+    ...order,
+    orden_id: ordenId,
+    fecha_operativa: fechaOperativa,
+    origin_device_id: originId,
+    origin_device_alias: originAlias
+  };
+
+  await env.DB.prepare(`
+    INSERT OR IGNORE INTO daily_orders (
+      tenant_id, orden_id, fecha_operativa, order_json,
+      origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 0, 0, datetime('now'))
+  `).bind(auth.tenant_id, ordenId, fechaOperativa, JSON.stringify(cleanOrder), originId, originAlias).run();
+
+  return jsonResponse({ ok: true, orden_id: ordenId });
+}
+
+async function handleDeleteDailyOrder(payload, auth, env) {
+  const ordenId = String(payload.orden_id || "").trim();
+  const fechaOperativa = String(payload.fecha_operativa || getFallbackFechaCDMX()).trim();
+  if (!ordenId) {
+    return jsonResponse({ ok: false, error: "orden_id es obligatorio." }, 400);
+  }
+
+  const existing = await env.DB.prepare(`
+    SELECT databricks_synced FROM daily_orders WHERE tenant_id = ? AND orden_id = ? LIMIT 1
+  `).bind(auth.tenant_id, ordenId).first();
+  const alreadySynced = Number(existing?.databricks_synced) === 1 ? 1 : 0;
+
+  const upd = await env.DB.prepare(`
+    UPDATE daily_orders
+    SET deleted = 1, deleted_by_device_id = ?, updated_at = datetime('now')
+    WHERE tenant_id = ? AND orden_id = ?
+  `).bind(auth.device_id, auth.tenant_id, ordenId).run();
+
+  if (!upd?.meta?.changes) {
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO daily_orders (
+        tenant_id, orden_id, fecha_operativa, order_json,
+        origin_device_id, origin_device_alias, databricks_synced, deleted, deleted_by_device_id, updated_at
+      ) VALUES (?, ?, ?, '{}', ?, ?, 0, 1, ?, datetime('now'))
+    `).bind(auth.tenant_id, ordenId, fechaOperativa, auth.device_id, auth.device_alias || "Terminal", auth.device_id).run();
+  }
+
+  return jsonResponse({ ok: true, orden_id: ordenId, databricks_synced: alreadySynced });
+}
+
+async function handleUpsertDailyExpense(payload, auth, env) {
+  const expense = payload.expense;
+  if (!expense || !expense.gasto_id || !expense.fecha_operativa || !expense.concepto) {
+    return jsonResponse({ ok: false, error: "Gasto inválido: gasto_id, fecha_operativa y concepto requeridos." }, 400);
+  }
+
+  const gastoId = String(expense.gasto_id).trim();
+  const fechaOperativa = String(expense.fecha_operativa).trim();
+  const concepto = String(expense.concepto).trim();
+  const conceptoNorm = normalizeConcept(concepto);
+  const monto = Number(expense.monto);
+  const creadoEn = String(expense.creado_en || new Date().toISOString());
+
+  if (!conceptoNorm || Number.isNaN(monto) || monto <= 0) {
+    return jsonResponse({ ok: false, error: "Concepto o monto inválido." }, 400);
+  }
+
+  const existing = await env.DB.prepare(`
+    SELECT gasto_id, fecha_operativa, concepto, monto, creado_en,
+           origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+    FROM daily_expenses
+    WHERE tenant_id = ? AND gasto_id = ?
+    LIMIT 1
+  `).bind(auth.tenant_id, gastoId).first();
+
+  if (existing) {
+    if (Number(existing.deleted) === 1) {
+      return jsonResponse({ ok: true, deleted: true, gasto_id: gastoId });
+    }
+    return jsonResponse({
+      ok: true,
+      idempotent: true,
+      expense: formatDailyExpenseRow(existing)
+    });
+  }
+
+  // Prevent accidental double-taps or near-simultaneous duplicate entries across devices within 120s
+  if (!payload.allow_duplicate) {
+    const dup = await env.DB.prepare(`
+      SELECT gasto_id, fecha_operativa, concepto, monto, creado_en,
+             origin_device_id, origin_device_alias, databricks_synced, updated_at
+      FROM daily_expenses
+      WHERE tenant_id = ? AND fecha_operativa = ? AND deleted = 0
+        AND concepto_norm = ? AND ABS(monto - ?) < 0.005
+        AND updated_at >= datetime('now', '-120 seconds')
+      ORDER BY updated_at DESC
+      LIMIT 1
+    `).bind(auth.tenant_id, fechaOperativa, conceptoNorm, monto).first();
+
+    if (dup) {
+      return jsonResponse({
+        ok: false,
+        duplicate_warning: true,
+        error: `Posible salida duplicada: "${dup.concepto}" ($${Number(dup.monto).toFixed(2)}) ya fue registrada por ${dup.origin_device_alias || "otro dispositivo"} hace menos de 2 minutos.`,
+        existing_expense: formatDailyExpenseRow(dup)
+      }, 409);
+    }
+  }
+
+  const originId = String(expense.origin_device_id || auth.device_id);
+  const originAlias = String(expense.origin_device_alias || auth.device_alias || "Terminal").slice(0, 60);
+
+  await env.DB.prepare(`
+    INSERT OR IGNORE INTO daily_expenses (
+      tenant_id, gasto_id, fecha_operativa, concepto, concepto_norm, monto, creado_en,
+      origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, datetime('now'))
+  `).bind(
+    auth.tenant_id, gastoId, fechaOperativa, concepto, conceptoNorm, monto, creadoEn,
+    originId, originAlias
+  ).run();
+
+  return jsonResponse({
+    ok: true,
+    expense: {
+      gasto_id: gastoId,
+      fecha_operativa: fechaOperativa,
+      concepto,
+      monto,
+      creado_en: creadoEn,
+      origin_device_id: originId,
+      origin_device_alias: originAlias,
+      databricks_synced: 0
+    }
+  });
+}
+
+async function handleDeleteDailyExpense(payload, auth, env) {
+  const gastoId = String(payload.gasto_id || "").trim();
+  const fechaOperativa = String(payload.fecha_operativa || getFallbackFechaCDMX()).trim();
+  if (!gastoId) {
+    return jsonResponse({ ok: false, error: "gasto_id es obligatorio." }, 400);
+  }
+
+  const existing = await env.DB.prepare(`
+    SELECT databricks_synced FROM daily_expenses WHERE tenant_id = ? AND gasto_id = ? LIMIT 1
+  `).bind(auth.tenant_id, gastoId).first();
+  const alreadySynced = Number(existing?.databricks_synced) === 1 ? 1 : 0;
+
+  const upd = await env.DB.prepare(`
+    UPDATE daily_expenses
+    SET deleted = 1, deleted_by_device_id = ?, updated_at = datetime('now')
+    WHERE tenant_id = ? AND gasto_id = ?
+  `).bind(auth.device_id, auth.tenant_id, gastoId).run();
+
+  if (!upd?.meta?.changes) {
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO daily_expenses (
+        tenant_id, gasto_id, fecha_operativa, concepto, concepto_norm, monto, creado_en,
+        origin_device_id, origin_device_alias, databricks_synced, deleted, deleted_by_device_id, updated_at
+      ) VALUES (?, ?, ?, '', '', 0, '', ?, ?, 0, 1, ?, datetime('now'))
+    `).bind(auth.tenant_id, gastoId, fechaOperativa, auth.device_id, auth.device_alias || "Terminal", auth.device_id).run();
+  }
+
+  return jsonResponse({ ok: true, gasto_id: gastoId, databricks_synced: alreadySynced });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -550,6 +848,9 @@ export default {
       const resource = url.searchParams.get("resource") || "dashboard";
       if (resource === "tables") {
         return await handleGetTables(auth, env);
+      }
+      if (resource === "cierre") {
+        return await handleGetCierreHoy(url, auth, env);
       }
       if (resource === "config") {
         return jsonResponse({
@@ -617,25 +918,188 @@ export default {
           return await handleCloseTableState(payload, auth, env);
         }
 
-        // Stamp authoritative tenant metadata server-side before forwarding to Databricks Volumes
+        if (payload.action === "upsert_daily_order") {
+          return await handleUpsertDailyOrder(payload, auth, env);
+        }
+
+        if (payload.action === "delete_daily_order") {
+          return await handleDeleteDailyOrder(payload, auth, env);
+        }
+
+        if (payload.action === "upsert_daily_expense") {
+          return await handleUpsertDailyExpense(payload, auth, env);
+        }
+
+        if (payload.action === "delete_daily_expense") {
+          return await handleDeleteDailyExpense(payload, auth, env);
+        }
+
+        // Stamp authoritative tenant metadata server-side and deduplicate against D1 before writing to Databricks Volumes
         if (payload.action === "save_accounting") {
           const stamped = {
             ...payload,
             tenant_id: auth.tenant_id,
             tipo_local: auth.tipo_local
           };
+
+          if (stamped.tipo_evento === "GASTOS_DIA") {
+            const gastosEntrada = Array.isArray(stamped.gastos_dia) ? stamped.gastos_dia : [];
+            const eliminadosIds = Array.isArray(stamped.gastos_dia_eliminados) ? stamped.gastos_dia_eliminados : [];
+
+            const yaSincronizadosODeleted = new Set();
+            if (gastosEntrada.length > 0) {
+              const ids = gastosEntrada.map(g => String(g.gasto_id || "")).filter(Boolean);
+              if (ids.length > 0) {
+                const placeholders = ids.map(() => "?").join(", ");
+                const resCheck = await env.DB.prepare(`
+                  SELECT gasto_id, databricks_synced, deleted
+                  FROM daily_expenses
+                  WHERE tenant_id = ? AND gasto_id IN (${placeholders})
+                `).bind(auth.tenant_id, ...ids).all();
+                for (const row of (resCheck.results || [])) {
+                  if (Number(row.databricks_synced) === 1 || Number(row.deleted) === 1) {
+                    yaSincronizadosODeleted.add(row.gasto_id);
+                  }
+                }
+              }
+            }
+
+            const gastosFiltrados = gastosEntrada.filter(g => g?.gasto_id && !yaSincronizadosODeleted.has(g.gasto_id));
+            if (gastosFiltrados.length === 0 && eliminadosIds.length === 0) {
+              return jsonResponse({ ok: true, already_synced: true, tenant_id: auth.tenant_id });
+            }
+
+            stamped.gastos_dia = gastosFiltrados;
+            const fileName = `${stamped.event_id || "cont_" + Date.now()}.json`;
+            const written = await writeDatabricksVolumeJson(env, "raw_contaduria", auth.tenant_id, fileName, stamped);
+
+            for (const g of gastosFiltrados) {
+              const gFecha = String(g.fecha_operativa || stamped.fecha_operativa || getFallbackFechaCDMX());
+              const gConcepto = String(g.concepto || "");
+              const gNorm = normalizeConcept(gConcepto);
+              const gMonto = Number(g.monto) || 0;
+              const gCreado = String(g.creado_en || stamped.enviado_en || new Date().toISOString());
+              const gOrigId = String(g.origin_device_id || auth.device_id);
+              const gOrigAlias = String(g.origin_device_alias || auth.device_alias || "Terminal").slice(0, 60);
+              await env.DB.prepare(`
+                INSERT INTO daily_expenses (
+                  tenant_id, gasto_id, fecha_operativa, concepto, concepto_norm, monto, creado_en,
+                  origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, datetime('now'))
+                ON CONFLICT(tenant_id, gasto_id) DO UPDATE SET
+                  databricks_synced = 1,
+                  updated_at = datetime('now')
+              `).bind(auth.tenant_id, g.gasto_id, gFecha, gConcepto, gNorm, gMonto, gCreado, gOrigId, gOrigAlias).run();
+            }
+
+            for (const elimId of eliminadosIds) {
+              const elimClean = String(elimId || "").trim();
+              if (!elimClean) continue;
+              const fOp = String(stamped.fecha_operativa || getFallbackFechaCDMX());
+              await env.DB.prepare(`
+                INSERT INTO daily_expenses (
+                  tenant_id, gasto_id, fecha_operativa, concepto, concepto_norm, monto, creado_en,
+                  origin_device_id, origin_device_alias, databricks_synced, deleted, deleted_by_device_id, updated_at
+                ) VALUES (?, ?, ?, '', '', 0, '', ?, ?, 1, 1, ?, datetime('now'))
+                ON CONFLICT(tenant_id, gasto_id) DO UPDATE SET
+                  deleted = 1,
+                  databricks_synced = 1,
+                  deleted_by_device_id = COALESCE(deleted_by_device_id, excluded.deleted_by_device_id),
+                  updated_at = datetime('now')
+              `).bind(auth.tenant_id, elimClean, fOp, auth.device_id, auth.device_alias || "Terminal", auth.device_id).run();
+            }
+
+            await pruneOldDailyRecords(env, auth.tenant_id);
+            return jsonResponse({ ok: true, file: written, tenant_id: auth.tenant_id });
+          }
+
           const fileName = `${payload.event_id || "cont_" + Date.now()}.json`;
           const written = await writeDatabricksVolumeJson(env, "raw_contaduria", auth.tenant_id, fileName, stamped);
           return jsonResponse({ ok: true, file: written, tenant_id: auth.tenant_id });
         }
 
+        const ordenesEntrada = Array.isArray(payload.ordenes) ? payload.ordenes : [];
+        const cancelacionesIds = Array.isArray(payload.limpieza_registros?.ordenes_canceladas)
+          ? payload.limpieza_registros.ordenes_canceladas
+          : [];
+
+        const ordenesYaProcesadas = new Set();
+        if (ordenesEntrada.length > 0) {
+          const ids = ordenesEntrada.map(o => String(o.orden_id || "")).filter(Boolean);
+          if (ids.length > 0) {
+            const placeholders = ids.map(() => "?").join(", ");
+            const resCheck = await env.DB.prepare(`
+              SELECT orden_id, databricks_synced, deleted
+              FROM daily_orders
+              WHERE tenant_id = ? AND orden_id IN (${placeholders})
+            `).bind(auth.tenant_id, ...ids).all();
+            for (const row of (resCheck.results || [])) {
+              if (Number(row.databricks_synced) === 1 || Number(row.deleted) === 1) {
+                ordenesYaProcesadas.add(row.orden_id);
+              }
+            }
+          }
+        }
+
+        const ordenesFiltradas = ordenesEntrada.filter(o => o?.orden_id && !ordenesYaProcesadas.has(o.orden_id));
+        if (ordenesFiltradas.length === 0 && cancelacionesIds.length === 0) {
+          return jsonResponse({ ok: true, already_synced: true, tenant_id: auth.tenant_id });
+        }
+
         const stampedCloseout = {
           ...payload,
           tenant_id: auth.tenant_id,
-          tipo_local: auth.tipo_local
+          tipo_local: auth.tipo_local,
+          ordenes: ordenesFiltradas,
+          resumen_lote: {
+            ...(payload.resumen_lote || {}),
+            cantidad_ordenes_nuevas: ordenesFiltradas.length,
+            cantidad_ordenes_canceladas: cancelacionesIds.length,
+            suma_total_pesos: ordenesFiltradas.reduce((acc, o) => acc + (Number(o.total) || 0), 0),
+            suma_comensales: ordenesFiltradas.reduce((acc, o) => acc + (Number(o.comensales) || 0), 0)
+          }
         };
         const fileName = `${payload.batch_id || "cierre_" + Date.now()}.json`;
         const written = await writeDatabricksVolumeJson(env, "raw_cierres", auth.tenant_id, fileName, stampedCloseout);
+
+        for (const o of ordenesFiltradas) {
+          const oFecha = String(o.fecha_operativa || payload.fecha_operativa_corte || getFallbackFechaCDMX());
+          const oOrigId = String(o.origin_device_id || o.device_metadata?.device_id || auth.device_id);
+          const oOrigAlias = String(o.origin_device_alias || o.device_metadata?.device_alias || auth.device_alias || "Terminal").slice(0, 60);
+          await env.DB.prepare(`
+            INSERT INTO daily_orders (
+              tenant_id, orden_id, fecha_operativa, order_json,
+              origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, datetime('now'))
+            ON CONFLICT(tenant_id, orden_id) DO UPDATE SET
+              databricks_synced = 1,
+              updated_at = datetime('now')
+          `).bind(auth.tenant_id, o.orden_id, oFecha, JSON.stringify(o), oOrigId, oOrigAlias).run();
+        }
+
+        const detalleCancMap = new Map(
+          (Array.isArray(payload.limpieza_registros?.detalle_cancelaciones) ? payload.limpieza_registros.detalle_cancelaciones : [])
+            .map(c => [c.orden_id, c])
+        );
+        for (const cancId of cancelacionesIds) {
+          const cancClean = String(cancId || "").trim();
+          if (!cancClean) continue;
+          const cancDet = detalleCancMap.get(cancClean);
+          const cFecha = String(cancDet?.fecha_operativa || payload.fecha_operativa_corte || getFallbackFechaCDMX());
+          await env.DB.prepare(`
+            INSERT INTO daily_orders (
+              tenant_id, orden_id, fecha_operativa, order_json,
+              origin_device_id, origin_device_alias, databricks_synced, deleted, deleted_by_device_id, updated_at
+            ) VALUES (?, ?, ?, '{}', ?, ?, 1, 1, ?, datetime('now'))
+            ON CONFLICT(tenant_id, orden_id) DO UPDATE SET
+              deleted = 1,
+              databricks_synced = 1,
+              deleted_by_device_id = COALESCE(deleted_by_device_id, excluded.deleted_by_device_id),
+              updated_at = datetime('now')
+          `).bind(auth.tenant_id, cancClean, cFecha, auth.device_id, auth.device_alias || "Terminal", auth.device_id).run();
+        }
+
+        await pruneOldDailyRecords(env, auth.tenant_id);
         return jsonResponse({ ok: true, file: written, tenant_id: auth.tenant_id });
       } catch (err) {
         return jsonResponse({ ok: false, error: err.message }, 500);
