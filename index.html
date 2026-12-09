@@ -79,9 +79,12 @@
 
     <!-- Subview: dynamic 2D dining room and takeout floor map driven by tenant config -->
     <section id="subvista-mapa-salon" class="flex-1 flex flex-col p-3 overflow-hidden">
-      <div class="flex justify-between items-center mb-2 shrink-0 px-1">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Plano del Salón</span>
-        <span id="resumen-salon-activo" class="text-xs font-black text-brand-accent">En mesas: $0.00</span>
+      <div class="flex justify-between items-center gap-2 mb-2 shrink-0 px-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Plano del Salón</span>
+          <span id="pill-sync-mesas" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 truncate">⚪ Solo local</span>
+        </div>
+        <span id="resumen-salon-activo" class="text-xs font-black text-brand-accent shrink-0">En mesas: $0.00</span>
       </div>
 
       <div id="grid-mapa-salon" class="flex-1 min-h-0 overflow-y-auto border-2 border-slate-700/80 rounded-2xl bg-slate-900/50 p-3 grid grid-rows-6 grid-cols-2 gap-2.5 relative shadow-inner"></div>
@@ -1317,8 +1320,12 @@
         if (!estadoMesas[ub.id]) {
           const guardada = await db.mesas_activas.get(ub.id);
           estadoMesas[ub.id] = guardada || {
-            mesa_id: ub.id, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null
+            mesa_id: ub.id, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null,
+            server_version: 0, updated_by_device_id: null, updated_by_alias: null
           };
+          if (estadoMesas[ub.id].server_version === undefined) {
+            estadoMesas[ub.id].server_version = 0;
+          }
         }
       }
       if (!estadoMesas[mesaActual]) {
@@ -1389,6 +1396,7 @@
         await actualizarBadgeSyncCorte();
         cerrarModalActivacion();
         alert(`Dispositivo activado en ${tenantState.nombre} (${tenantState.tenant_id}).`);
+        sincronizarMesasDesdeServidor();
         ejecutarSyncSilencioso("activated");
       } catch (err) {
         errEl.innerText = err.message || "No se pudo activar el dispositivo.";
@@ -1548,13 +1556,18 @@
       // Continuous lifecycle hooks so mobile backgrounding or offline recovery never drops batches
       window.addEventListener("online", () => {
         sincronizarConfigRemota();
+        sincronizarMesasDesdeServidor();
         ejecutarSyncSilencioso("online");
+      });
+      window.addEventListener("offline", () => {
+        actualizarPillSyncMesas();
       });
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
           ejecutarSyncSilencioso("background", { keepalive: true });
         } else {
           sincronizarConfigRemota();
+          sincronizarMesasDesdeServidor();
           ejecutarSyncSilencioso("resume");
         }
       });
@@ -1575,11 +1588,13 @@
       renderizarCatalogo();
       renderizarTodo();
       await actualizarBadgeSyncCorte();
+      iniciarSyncMesasTiempoReal();
 
       if (obtenerSyncUrl() && !obtenerDeviceToken()) {
         abrirModalActivacion("Activa este dispositivo con tu clave de producto para conectar al servidor.");
       } else {
         await sincronizarConfigRemota();
+        await sincronizarMesasDesdeServidor();
         await ejecutarSyncSilencioso("startup");
       }
     }
@@ -1602,6 +1617,9 @@
         ? "bg-amber-500/20 border-brand-accent text-white"
         : "bg-brand-card/90 border-slate-700/80 text-slate-400";
       const esParaLlevar = ub.tipo === "llevar" || ub.id.startsWith("Llevar");
+      const editorBadge = ocupada && m.updated_by_alias
+        ? `<span class="text-[9px] text-slate-300/90 truncate block">📱 ${escaparHTML(m.updated_by_alias)}</span>`
+        : "";
 
       return `
         <button onclick="abrirOrdenDeMesa('${escaparHTML(ub.id)}')" class="w-full h-full min-h-[68px] rounded-2xl border-2 p-2 flex flex-col justify-between transition active:scale-95 shadow-md ${clases}">
@@ -1609,8 +1627,9 @@
             <span class="font-black text-xs sm:text-sm truncate ${ocupada ? 'text-brand-accent' : 'text-slate-300'}">${escaparHTML(ub.etiqueta || ub.id)}</span>
             ${ocupada && !esParaLlevar ? `<span class="text-[10px] bg-slate-900/90 px-1.5 py-0.5 rounded text-slate-200 font-bold shrink-0">👥 ${m.comensales}</span>` : ''}
           </div>
-          <div class="text-right w-full">
-            <span class="font-black ${ocupada ? 'text-base sm:text-lg text-emerald-400' : 'text-[11px] text-slate-500 uppercase'}">
+          <div class="flex justify-between items-end w-full gap-1">
+            <div class="min-w-0 text-left">${editorBadge}</div>
+            <span class="font-black shrink-0 ${ocupada ? 'text-base sm:text-lg text-emerald-400' : 'text-[11px] text-slate-500 uppercase'}">
               ${ocupada ? '$' + total.toFixed(2) : 'Libre'}
             </span>
           </div>
@@ -1684,11 +1703,163 @@
       return val ? escaparHTML(val) : "";
     }
 
-    function abrirOrdenDeMesa(nombreMesa) {
+    // Adaptive real-time table synchronization (foreground Mesas-only polling + optimistic version locking)
+    let syncMesasTimer = null;
+    let syncMesasEnCurso = false;
+    const pushMesaTimers = {};
+
+    function actualizarPillSyncMesas(estadoForzado = null) {
+      const pill = document.getElementById("pill-sync-mesas");
+      if (!pill) return;
+      if (!estaDispositivoActivado()) {
+        pill.innerText = "⚪ Solo local";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 truncate";
+        return;
+      }
+      if (navigator.onLine === false) {
+        pill.innerText = "🟠 Offline";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 truncate";
+        return;
+      }
+      if (estadoForzado === "syncing") {
+        pill.innerText = "🟡 Sincronizando...";
+        pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 truncate";
+        return;
+      }
+      pill.innerText = "🟢 Mesas en vivo";
+      pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 truncate";
+    }
+
+    async function aplicarTablaServidorLocalmente(serverTable) {
+      if (!serverTable || !serverTable.mesa_id) return;
+      const mesaId = serverTable.mesa_id;
+      const items = serverTable.items && typeof serverTable.items === "object" ? serverTable.items : {};
+      const nuevoEstado = {
+        mesa_id: mesaId,
+        comensales: Math.max(1, Number(serverTable.comensales) || 1),
+        items,
+        fecha_apertura: serverTable.fecha_apertura || null,
+        hora_apertura_corta: serverTable.hora_apertura_corta || null,
+        server_version: Number(serverTable.version) || 0,
+        updated_by_device_id: serverTable.updated_by_device_id || null,
+        updated_by_alias: serverTable.updated_by_alias || null
+      };
+      estadoMesas[mesaId] = nuevoEstado;
+      await db.mesas_activas.put(nuevoEstado);
+    }
+
+    async function sincronizarMesasDesdeServidor() {
+      actualizarPillSyncMesas();
+      if (!estaDispositivoActivado() || navigator.onLine === false || document.hidden) return;
+      if (syncMesasEnCurso) return;
+      syncMesasEnCurso = true;
+
+      try {
+        const res = await fetch(`${obtenerSyncUrl()}?resource=tables`, {
+          method: "GET",
+          headers: construirHeadersWorker()
+        });
+        if (res.status === 401) {
+          localStorage.removeItem("pos_device_token");
+          aplicarIdentidadTenantUI();
+          actualizarPillSyncMesas();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.tables)) return;
+
+        let huboCambios = false;
+        for (const st of data.tables) {
+          const local = estadoMesas[st.mesa_id];
+          const localVer = Number(local?.server_version || 0);
+          const serverVer = Number(st.version || 0);
+          if (!local || serverVer > localVer) {
+            await aplicarTablaServidorLocalmente(st);
+            huboCambios = true;
+          }
+        }
+        if (huboCambios) {
+          renderizarTodo();
+        }
+      } catch (_) {
+        // Ignore transient poll errors; local IndexedDB state remains usable
+      } finally {
+        syncMesasEnCurso = false;
+        actualizarPillSyncMesas();
+      }
+    }
+
+    function iniciarSyncMesasTiempoReal() {
+      if (syncMesasTimer) clearInterval(syncMesasTimer);
+      actualizarPillSyncMesas();
+      syncMesasTimer = setInterval(() => {
+        const enComanda = !document.getElementById("vista-comanda").classList.contains("hidden");
+        if (enComanda && !document.hidden && navigator.onLine !== false && estaDispositivoActivado()) {
+          sincronizarMesasDesdeServidor();
+        }
+      }, 10000);
+    }
+
+    function programarPushMesa(mesaId) {
+      if (!estaDispositivoActivado() || navigator.onLine === false) return;
+      if (pushMesaTimers[mesaId]) clearTimeout(pushMesaTimers[mesaId]);
+      pushMesaTimers[mesaId] = setTimeout(() => {
+        pushEstadoMesaServidor(mesaId, "sync_table_state");
+      }, 400);
+    }
+
+    async function pushEstadoMesaServidor(mesaId, accion = "sync_table_state") {
+      if (!estaDispositivoActivado() || navigator.onLine === false) return { ok: true, offline: true };
+      const m = estadoMesas[mesaId];
+      if (!m) return { ok: true };
+
+      actualizarPillSyncMesas("syncing");
+      try {
+        const payload = accion === "close_table_state"
+          ? { action: "close_table_state", mesa_id: mesaId, expected_version: Number(m.server_version || 0) }
+          : {
+              action: "sync_table_state",
+              mesa_id: mesaId,
+              expected_version: Number(m.server_version || 0),
+              status: Object.keys(m.items || {}).length > 0 ? "ocupada" : "libre",
+              comensales: m.comensales || 1,
+              items: m.items || {},
+              fecha_apertura: m.fecha_apertura || null,
+              hora_apertura_corta: m.hora_apertura_corta || null
+            };
+
+        const res = await fetch(obtenerSyncUrl(), {
+          method: "POST",
+          headers: construirHeadersWorker({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409 && data.conflict && data.server_table) {
+          await aplicarTablaServidorLocalmente(data.server_table);
+          renderizarTodo();
+          alert(`⚠️ ${data.error || `Conflicto en ${mesaId}: otro dispositivo actualizó esta cuenta.`}\nSe cargó la versión más reciente del servidor.`);
+          return { ok: false, conflict: true };
+        }
+        if (res.ok && data.ok && data.table) {
+          await aplicarTablaServidorLocalmente(data.table);
+          renderizarMapaSalon();
+        }
+        return { ok: true };
+      } catch (_) {
+        return { ok: false, offline: true };
+      } finally {
+        actualizarPillSyncMesas();
+      }
+    }
+
+    async function abrirOrdenDeMesa(nombreMesa) {
       mesaActual = nombreMesa;
       document.getElementById("subvista-mapa-salon").classList.add("hidden");
       document.getElementById("subvista-orden-mesa").classList.remove("hidden");
       renderizarTodo();
+      await sincronizarMesasDesdeServidor();
     }
 
     function irAMapaMesas() {
@@ -1696,6 +1867,7 @@
       document.getElementById("subvista-orden-mesa").classList.add("hidden");
       document.getElementById("subvista-mapa-salon").classList.remove("hidden");
       renderizarMapaSalon();
+      sincronizarMesasDesdeServidor();
     }
 
     function renderizarCatalogo() {
@@ -2128,7 +2300,8 @@
 
     async function agregarItemAMesa(keyId, nombre, precioUnitario, cantidad, pesoKg = null, meta = null) {
       const m = estadoMesas[mesaActual];
-      if (!m.fecha_apertura) {
+      const recienAbierta = !m.fecha_apertura;
+      if (recienAbierta) {
         const t = obtenerTiempoCDMX();
         m.fecha_apertura = t.iso_cdmx;
         m.hora_apertura_corta = t.hora_corta;
@@ -2149,7 +2322,7 @@
         };
       }
       if (navigator.vibrate) navigator.vibrate(25);
-      await persistirMesaActual();
+      await persistirMesaActual(recienAbierta);
     }
 
     async function cambiarCantidadItem(keyId, delta) {
@@ -2173,13 +2346,33 @@
     async function cancelarCuentaMesa() {
       if (calcularTotalMesa(mesaActual) === 0) return;
       if (!confirm(`¿Vaciar toda la cuenta abierta de ${mesaActual}?`)) return;
-      estadoMesas[mesaActual] = { mesa_id: mesaActual, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null };
-      await persistirMesaActual();
-    }
-
-    async function persistirMesaActual() {
+      const versionPrev = Number(estadoMesas[mesaActual]?.server_version || 0);
+      estadoMesas[mesaActual] = {
+        mesa_id: mesaActual, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null,
+        server_version: versionPrev, updated_by_device_id: null, updated_by_alias: null
+      };
       await db.mesas_activas.put(estadoMesas[mesaActual]);
       renderizarTodo();
+      await pushEstadoMesaServidor(mesaActual, "close_table_state");
+    }
+
+    async function persistirMesaActual(inmediato = false) {
+      const m = estadoMesas[mesaActual];
+      const meta = obtenerMetadataDispositivo();
+      if (Object.keys(m.items || {}).length > 0) {
+        m.updated_by_device_id = meta.device_id;
+        m.updated_by_alias = meta.device_alias;
+      } else {
+        m.updated_by_device_id = null;
+        m.updated_by_alias = null;
+      }
+      await db.mesas_activas.put(m);
+      renderizarTodo();
+      if (inmediato) {
+        await pushEstadoMesaServidor(mesaActual, "sync_table_state");
+      } else {
+        programarPushMesa(mesaActual);
+      }
     }
 
     function renderizarTodo() {
@@ -2302,12 +2495,21 @@
       }
 
       await verificarCambioDeDiaAutomatico();
+      if (pushMesaTimers[mesaActual]) {
+        clearTimeout(pushMesaTimers[mesaActual]);
+        delete pushMesaTimers[mesaActual];
+      }
+
       const m = estadoMesas[mesaActual];
       const total = calcularTotalMesa(mesaActual);
       const recibido = parseFloat(document.getElementById("input-efectivo-recibido").value) || total;
       const deviceMeta = obtenerMetadataDispositivo();
       const tCierre = obtenerTiempoCDMX();
 
+      // Snapshot order payload before close_table_state resets estadoMesas[mesaActual]
+      const snapshotComensales = m.comensales;
+      const snapshotHoraAp = m.hora_apertura_corta || tCierre.hora_corta;
+      const snapshotFechaAp = m.fecha_apertura || tCierre.iso_cdmx;
       const productosDetalle = Object.values(m.items).map(i => ({
         nombre: i.nombre,
         precio_unitario: i.precio_unitario,
@@ -2320,15 +2522,24 @@
         sabor_refresco: i.sabor_refresco || null
       }));
 
+      // Verify table was not modified concurrently by another terminal before finalizing checkout
+      if (estaDispositivoActivado() && navigator.onLine !== false) {
+        const cierreRes = await pushEstadoMesaServidor(mesaActual, "close_table_state");
+        if (cierreRes && cierreRes.conflict) {
+          cerrarModalCobro();
+          return;
+        }
+      }
+
       await db.ordenes.add({
         orden_id: `ord_${Date.now()}_${deviceMeta.device_id}`,
         fecha_operativa: tCierre.fecha_operativa,
-        hora_apertura_cdmx: m.hora_apertura_corta || tCierre.hora_corta,
+        hora_apertura_cdmx: snapshotHoraAp,
         hora_cierre_cdmx: tCierre.hora_corta,
-        fecha_apertura: m.fecha_apertura || tCierre.iso_cdmx,
+        fecha_apertura: snapshotFechaAp,
         fecha_cierre: tCierre.iso_cdmx,
         mesa: mesaActual,
-        comensales: m.comensales,
+        comensales: snapshotComensales,
         total: total,
         efectivo_recibido: recibido,
         cambio_entregado: Math.max(0, recibido - total),
@@ -2338,8 +2549,13 @@
         ghost_sent: 0
       });
 
-      estadoMesas[mesaActual] = { mesa_id: mesaActual, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null };
-      await persistirMesaActual();
+      const versionActual = Number(estadoMesas[mesaActual]?.server_version || 0);
+      estadoMesas[mesaActual] = {
+        mesa_id: mesaActual, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null,
+        server_version: versionActual, updated_by_device_id: null, updated_by_alias: null
+      };
+      await db.mesas_activas.put(estadoMesas[mesaActual]);
+      renderizarTodo();
       cerrarModalCobro();
       if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
       irAMapaMesas();
