@@ -23,6 +23,9 @@
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; user-select: none; box-sizing: border-box; }
+    html, body { height: 100%; height: 100dvh; }
+    input, textarea, select { -webkit-user-select: text; user-select: text; }
+    main.overflow-y-auto { -webkit-overflow-scrolling: touch; }
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   </style>
@@ -135,20 +138,21 @@
     </section>
   </main>
 
-  <!-- Daily closeout view: local/synced orders and operational summary metrics -->
-  <main id="vista-corte" class="flex-1 min-h-0 flex flex-col p-3 overflow-y-auto overscroll-y-contain hidden">
-    <div class="flex justify-between items-center bg-brand-card p-2.5 rounded-xl border border-slate-700 mb-3 shrink-0">
-      <div>
+  <!-- Daily closeout view: local/synced orders, operational summary metrics, and daily expenses -->
+  <main id="vista-corte" class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 pb-16 hidden space-y-3">
+    <div class="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 bg-brand-card p-2.5 rounded-xl border border-slate-700">
+      <div class="min-w-0">
         <span class="text-[10px] uppercase text-slate-400 font-bold block">Jornada Activa (CDMX)</span>
         <span id="label-fecha-operativa-hoy" class="text-sm font-black text-white font-mono">----</span>
         <span id="badge-cancelaciones-pendientes" class="hidden text-[10px] text-red-400 font-bold block">0 bajas pendientes</span>
       </div>
-      <button onclick="sincronizarConServidor()" id="btn-sync-servidor" class="px-3.5 py-2.5 bg-brand-accent text-slate-950 text-xs font-black rounded-xl shadow active:scale-95 transition">
+      <button onclick="sincronizarConServidor()" id="btn-sync-servidor" class="shrink-0 px-3 py-2 sm:px-3.5 sm:py-2.5 bg-brand-accent text-slate-950 text-xs font-black rounded-xl shadow active:scale-95 transition">
         ☁️ Enviar Cierre al Servidor
       </button>
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 shrink-0">
+    <!-- Daily summary metrics -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
       <div class="bg-brand-card p-2.5 rounded-xl border border-slate-700">
         <span class="text-[10px] uppercase text-slate-400 font-bold block">Venta Cobrada Hoy</span>
         <span id="metric-venta-total" class="text-lg font-black text-emerald-400">$0.00</span>
@@ -167,38 +171,41 @@
       </div>
     </div>
 
-    <div class="flex justify-between items-center mb-1.5 px-1 shrink-0">
-      <span class="text-[10px] text-slate-400 uppercase font-bold">Toca un registro para ver su detalle</span>
-    </div>
-
-    <div class="bg-brand-card rounded-xl border border-slate-700 min-h-[150px] overflow-x-auto">
-      <table class="w-full text-left text-xs">
-        <thead class="bg-slate-900/60 text-slate-400 font-bold border-b border-slate-700">
-          <tr>
-            <th class="p-2.5">Hora</th>
-            <th class="p-2.5">Ubicación</th>
-            <th class="p-2.5">Detalle</th>
-            <th class="p-2.5 text-right">Total</th>
-            <th class="p-2.5 text-center">Estado</th>
-            <th class="p-2.5 text-center">Borrar</th>
-          </tr>
-        </thead>
-        <tbody id="tabla-corte-body" class="divide-y divide-slate-800 text-slate-200"></tbody>
-      </table>
-    </div>
-
-    <!-- Daily operational expenses block inside Cierre Hoy (synced to server with closeout) -->
-    <div class="bg-brand-card p-3 rounded-xl border border-slate-700 mt-3 space-y-2 shrink-0">
-      <div class="flex justify-between items-center">
-        <span class="text-[11px] font-black uppercase text-brand-accent">Gastos del Día</span>
-        <span id="corte-total-gastos-dia" class="text-xs font-black text-red-400">$0.00</span>
+    <!-- Daily operational expenses (Salidas) block above the closeout records table -->
+    <div class="bg-brand-card p-3 rounded-xl border border-slate-700 space-y-2">
+      <div class="flex justify-between items-center gap-2">
+        <span class="text-[11px] font-black uppercase text-brand-accent">Gastos del Día (Salidas)</span>
+        <span id="corte-total-gastos-dia" class="text-xs font-black text-red-400 shrink-0">$0.00</span>
       </div>
       <div class="flex gap-1.5">
         <input type="text" id="corte-gasto-concepto" placeholder="Concepto (ej. Hielo, gas, tortillas)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-brand-accent">
-        <input type="number" step="0.01" id="corte-gasto-monto" placeholder="$" class="w-24 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-bold text-right text-white focus:outline-none focus:border-brand-accent">
-        <button onclick="agregarGastoDiaDesde('corte')" class="px-3 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+        <input type="number" step="0.01" inputmode="decimal" id="corte-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-xs font-bold text-right text-white focus:outline-none focus:border-brand-accent">
+        <button onclick="agregarGastoDiaDesde('corte')" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
       </div>
-      <div id="corte-lista-gastos-dia" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      <div id="corte-lista-gastos-dia" class="space-y-1.5"></div>
+    </div>
+
+    <!-- Closed orders records table -->
+    <div class="space-y-1.5">
+      <div class="flex justify-between items-center px-1">
+        <span class="text-[10px] text-slate-400 uppercase font-bold">Registros de Cierre • Toca uno para ver detalle</span>
+      </div>
+
+      <div class="bg-brand-card rounded-xl border border-slate-700 overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-900/60 text-slate-400 font-bold border-b border-slate-700">
+            <tr>
+              <th class="px-2 py-2 sm:p-2.5 whitespace-nowrap">Hora</th>
+              <th class="px-2 py-2 sm:p-2.5 whitespace-nowrap">Ubicación</th>
+              <th class="px-2 py-2 sm:p-2.5">Detalle</th>
+              <th class="px-2 py-2 sm:p-2.5 text-right whitespace-nowrap">Total</th>
+              <th class="px-2 py-2 sm:p-2.5 text-center whitespace-nowrap">Estado</th>
+              <th class="px-2 py-2 sm:p-2.5 text-center whitespace-nowrap">Borrar</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-corte-body" class="divide-y divide-slate-800 text-slate-200"></tbody>
+        </table>
+      </div>
     </div>
   </main>
 
@@ -1843,31 +1850,35 @@
       const tbody = document.getElementById("tabla-corte-body");
       tbody.innerHTML = "";
 
-      ordenesHoy.reverse().forEach(o => {
-        ventaTotal += o.total;
-        totalComensales += o.comensales;
-        const horaTexto = o.hora_cierre_cdmx || o.fecha_cierre.substring(11, 16);
-        const resumen = o.productos.map(p => `${p.cantidad}x ${p.nombre}`).join(", ");
+      if (ordenesHoy.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-3 py-6 text-center text-slate-500 italic">Sin cuentas cerradas registradas hoy.</td></tr>`;
+      } else {
+        ordenesHoy.reverse().forEach(o => {
+          ventaTotal += o.total;
+          totalComensales += o.comensales;
+          const horaTexto = o.hora_cierre_cdmx || o.fecha_cierre.substring(11, 16);
+          const resumen = o.productos.map(p => `${p.cantidad}x ${p.nombre}`).join(", ");
 
-        const tr = document.createElement("tr");
-        tr.className = "hover:bg-slate-800/60 active:bg-slate-800 cursor-pointer transition";
-        tr.onclick = () => mostrarDetalleOrden(o.orden_id);
-        tr.innerHTML = `
-          <td class="p-2.5 font-mono text-white">${horaTexto}</td>
-          <td class="p-2.5 font-semibold">${o.mesa} <span class="text-[10px] text-slate-400 block">${o.comensales} pers.</span></td>
-          <td class="p-2.5 text-slate-300 max-w-[120px] truncate">${resumen}</td>
-          <td class="p-2.5 font-bold text-right text-emerald-400">$${o.total.toFixed(2)}</td>
-          <td class="p-2.5 text-center">
-            <span class="px-1.5 py-0.5 text-[9px] font-bold rounded ${o.sync_status === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
-              ${o.sync_status === 1 ? 'En Base' : 'Local'}
-            </span>
-          </td>
-          <td class="p-2.5 text-center" onclick="event.stopPropagation()">
-            <button onclick="eliminarRegistroDeCierre('${o.orden_id}', event)" class="px-2.5 py-1.5 bg-red-500/20 text-red-300 rounded-lg text-xs font-bold active:scale-90">🗑️</button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-slate-800/60 active:bg-slate-800 cursor-pointer transition";
+          tr.onclick = () => mostrarDetalleOrden(o.orden_id);
+          tr.innerHTML = `
+            <td class="px-2 py-2 sm:p-2.5 font-mono text-white whitespace-nowrap">${horaTexto}</td>
+            <td class="px-2 py-2 sm:p-2.5 font-semibold whitespace-nowrap">${o.mesa} <span class="text-[10px] text-slate-400 block">${o.comensales} pers.</span></td>
+            <td class="px-2 py-2 sm:p-2.5 text-slate-300 max-w-[100px] sm:max-w-[160px] truncate">${resumen}</td>
+            <td class="px-2 py-2 sm:p-2.5 font-bold text-right text-emerald-400 whitespace-nowrap">$${o.total.toFixed(2)}</td>
+            <td class="px-2 py-2 sm:p-2.5 text-center whitespace-nowrap">
+              <span class="px-1.5 py-0.5 text-[9px] font-bold rounded ${o.sync_status === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                ${o.sync_status === 1 ? 'En Base' : 'Local'}
+              </span>
+            </td>
+            <td class="px-2 py-2 sm:p-2.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+              <button onclick="eliminarRegistroDeCierre('${o.orden_id}', event)" class="px-2.5 py-1.5 bg-red-500/20 text-red-300 rounded-lg text-xs font-bold active:scale-90">🗑️</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
 
       document.getElementById("metric-venta-total").innerText = `$${ventaTotal.toFixed(2)}`;
       document.getElementById("metric-por-cobrar").innerText = `$${calcularTotalEnMesasAbiertas().toFixed(2)}`;
@@ -3683,7 +3694,10 @@
           : "flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition") + hiddenClass;
       });
       actualizarEstadoAdminUI();
-      if (vista === "corte") cargarCorteDelDia();
+      if (vista === "corte") {
+        document.getElementById("vista-corte").scrollTop = 0;
+        cargarCorteDelDia();
+      }
       if (vista === "contaduria") renderizarContaduria();
     }
 
