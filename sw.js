@@ -1,6 +1,6 @@
 // Root-scoped Service Worker for offline PWA caching on GitHub Pages.
 // Kept at repository root so its scope covers index.html without custom HTTP headers.
-const CACHE_NAME = 'jarocho-pos-v6.3';
+const CACHE_NAME = 'jarocho-pos-v7.2';
 const ASSETS = [
   './',
   './index.html',
@@ -28,8 +28,12 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Cache-first fetch strategy with network fallback for offline POS resilience
+// Cache-first fetch strategy for same-origin GET requests; bypass POST and external API calls
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
+
   event.respondWith(
     caches.match(event.request).then(response => {
       return response || fetch(event.request);
