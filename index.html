@@ -50,62 +50,41 @@
 </head>
 <body class="bg-brand-dark text-brand-text flex flex-col h-[100dvh] overflow-hidden font-sans">
 
-  <!-- Top navigation header and device configuration trigger -->
+  <!-- Top navigation header, tenant branding, activation status, and role controls -->
   <header class="bg-brand-card px-3 py-2 border-b border-slate-700 flex flex-col gap-2 shrink-0">
     <div class="flex justify-between items-center gap-2">
-      <div class="flex items-center gap-2 min-w-0 flex-1" onclick="configurarDispositivo()">
+      <div class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer" onclick="abrirModalActivacion()">
         <img src="./pwa/icon.png" alt="Logo" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg object-cover border border-brand-accent shrink-0">
-        <div class="cursor-pointer min-w-0">
-          <h1 class="font-black text-sm tracking-wide text-brand-accent leading-none">EL JAROCHO</h1>
+        <div class="min-w-0">
+          <h1 id="label-tenant-nombre" class="font-black text-sm tracking-wide text-brand-accent leading-none truncate">EL JAROCHO</h1>
           <p id="label-device-header" class="text-[10px] text-emerald-400 font-mono mt-0.5 truncate">ID: ...</p>
         </div>
       </div>
-      <button onclick="alternarModoAdmin()" id="btn-admin-mode" title="Modo Administrador" class="shrink-0 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 border border-slate-700 text-slate-300 transition">🔒</button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="abrirModalActivacion()" id="btn-activation-pill" title="Activación y Servidor" class="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-slate-800 border border-slate-600 text-amber-300 transition truncate max-w-[115px]">🔑 Sin activar</button>
+        <button onclick="alternarModoAdmin()" id="btn-admin-mode" title="Modo Administrador" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 border border-slate-700 text-slate-300 transition">🔒</button>
+      </div>
     </div>
     <nav class="flex items-center gap-1.5 w-full">
       <button onclick="irAMapaMesas()" id="btn-tab-comanda" class="flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-brand-accent text-slate-900 transition">Mesas</button>
       <button onclick="cambiarVista('corte')" id="btn-tab-corte" class="flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition">Cierre Hoy</button>
       <button onclick="cambiarVista('analitica')" id="btn-tab-analitica" class="flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition">Analítica</button>
       <button onclick="cambiarVista('contaduria')" id="btn-tab-contaduria" class="hidden flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition">Contaduría</button>
+      <button onclick="cambiarVista('superadmin')" id="btn-tab-superadmin" class="hidden flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition">🌐 Remoto</button>
     </nav>
   </header>
 
   <!-- Main POS view: dining room floor map and active table order -->
   <main id="vista-comanda" class="flex-1 min-h-0 flex flex-col overflow-hidden">
 
-    <!-- Subview: 2D dining room and takeout floor map -->
+    <!-- Subview: dynamic 2D dining room and takeout floor map driven by tenant config -->
     <section id="subvista-mapa-salon" class="flex-1 flex flex-col p-3 overflow-hidden">
       <div class="flex justify-between items-center mb-2 shrink-0 px-1">
         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Plano del Salón</span>
         <span id="resumen-salon-activo" class="text-xs font-black text-brand-accent">En mesas: $0.00</span>
       </div>
 
-      <div class="flex-1 border-2 border-slate-700/80 rounded-2xl bg-slate-900/50 p-3 grid grid-rows-6 grid-cols-2 gap-2.5 relative shadow-inner">
-        <div class="col-span-2 row-span-1 grid grid-cols-3 gap-2 px-1 pb-1 border-b border-dashed border-slate-800">
-          <div id="slot-llevar-1" class="flex min-w-0"></div>
-          <div id="slot-llevar-2" class="flex min-w-0"></div>
-          <div id="slot-llevar-3" class="flex min-w-0"></div>
-        </div>
-
-        <div class="col-start-1 row-start-2 flex items-center justify-center pointer-events-none">
-          <span class="text-[10px] uppercase tracking-widest text-slate-700 font-bold">Chory</span>
-        </div>
-        <div id="slot-mesa-1" class="col-start-2 row-start-2 flex"></div>
-
-        <div class="col-start-1 row-start-3"></div>
-        <div id="slot-mesa-2" class="col-start-2 row-start-3 flex"></div>
-
-        <div id="slot-mesa-5" class="col-start-1 row-start-4 flex"></div>
-        <div id="slot-mesa-3" class="col-start-2 row-start-4 flex"></div>
-
-        <div id="slot-mesa-6" class="col-start-1 row-start-5 flex"></div>
-        <div id="slot-mesa-4" class="col-start-2 row-start-5 flex"></div>
-
-        <div class="col-span-2 row-start-6 flex items-center justify-between px-3 text-[10px] text-slate-600 font-semibold border-t border-dashed border-slate-800/70">
-          <span>Izquierda (5-6)</span>
-          <span>Derecha (1-4)</span>
-        </div>
-      </div>
+      <div id="grid-mapa-salon" class="flex-1 min-h-0 overflow-y-auto border-2 border-slate-700/80 rounded-2xl bg-slate-900/50 p-3 grid grid-rows-6 grid-cols-2 gap-2.5 relative shadow-inner"></div>
     </section>
 
     <!-- Subview: split table order catalog and cart -->
@@ -641,13 +620,130 @@
       </div>
   </main>
 
+  <!-- Super-Admin remote multi-tenant management console -->
+  <main id="vista-superadmin" class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 pb-16 hidden space-y-3">
+    <div class="pos-card p-3 rounded-xl flex flex-wrap justify-between items-center gap-2">
+      <div>
+        <h2 class="font-black text-sm text-brand-accent">🌐 Consola Remota (Super-Admin)</h2>
+        <p class="text-[10px] text-slate-400">Administra locales, claves de activación (máx. dispositivos) y catálogos en vivo</p>
+      </div>
+      <div class="flex gap-1.5">
+        <button type="button" onclick="nuevoLocalSuperAdmin()" class="px-2.5 py-2 bg-slate-800 border border-slate-600 text-slate-100 rounded-xl text-xs font-bold active:scale-95">+ Nuevo Local</button>
+        <button type="button" onclick="cargarTenantsSuperAdmin()" id="btn-sa-refresh" class="px-3 py-2 bg-brand-accent text-slate-950 rounded-xl text-xs font-black shadow active:scale-95">🔄 Cargar</button>
+      </div>
+    </div>
+
+    <!-- Tenant selector -->
+    <div class="pos-card p-3 rounded-xl space-y-2">
+      <label for="sa-select-tenant" class="text-[10px] uppercase font-bold text-slate-400 block">Seleccionar Local</label>
+      <select id="sa-select-tenant" onchange="alSeleccionarTenantSuperAdmin()" class="w-full pos-input rounded-lg p-2 text-xs font-bold"></select>
+    </div>
+
+    <!-- Stall profile & device limits -->
+    <div class="pos-card p-3 rounded-xl space-y-2.5">
+      <span class="text-[11px] font-black uppercase text-brand-accent block">🏪 1. Perfil del Local</span>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="sa-tenant-id" class="text-[9px] uppercase text-slate-400 block mb-0.5">ID Único (slug)</label>
+          <input type="text" id="sa-tenant-id" placeholder="ej. el_jarocho" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs font-mono">
+        </div>
+        <div>
+          <label for="sa-tenant-tipo" class="text-[9px] uppercase text-slate-400 block mb-0.5">Tipo de Local</label>
+          <input type="text" id="sa-tenant-tipo" placeholder="taqueria / cafeteria" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs">
+        </div>
+        <div>
+          <label for="sa-tenant-nombre" class="text-[9px] uppercase text-slate-400 block mb-0.5">Nombre Completo</label>
+          <input type="text" id="sa-tenant-nombre" placeholder="Nombre del negocio" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs">
+        </div>
+        <div>
+          <label for="sa-tenant-corto" class="text-[9px] uppercase text-slate-400 block mb-0.5">Título Header</label>
+          <input type="text" id="sa-tenant-corto" placeholder="EL JAROCHO" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs font-bold">
+        </div>
+        <div>
+          <label for="sa-tenant-maxdev" class="text-[9px] uppercase text-slate-400 block mb-0.5">Máx. Dispositivos</label>
+          <input type="number" min="1" max="25" id="sa-tenant-maxdev" value="3" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs font-bold text-center">
+        </div>
+        <div>
+          <label for="sa-tenant-pin" class="text-[9px] uppercase text-slate-400 block mb-0.5">PIN Admin Local</label>
+          <input type="text" id="sa-tenant-pin" placeholder="PIN Contaduría" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs font-mono">
+        </div>
+        <div>
+          <label for="sa-tenant-dias" class="text-[9px] uppercase text-slate-400 block mb-0.5">Días Operativos / Sem</label>
+          <input type="number" min="1" max="7" id="sa-tenant-dias" value="6" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs font-bold text-center">
+        </div>
+        <div class="flex items-end pb-1">
+          <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+            <input type="checkbox" id="sa-tenant-activo" checked class="w-4 h-4 accent-amber-500">
+            Local Activo
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activation keys & registered devices -->
+    <div class="pos-card p-3 rounded-xl space-y-2.5">
+      <div class="flex justify-between items-center gap-2">
+        <span class="text-[11px] font-black uppercase text-brand-accent">🔑 2. Claves y Dispositivos</span>
+        <div class="flex gap-1.5">
+          <input type="text" id="sa-new-code" placeholder="Clave opcional" class="w-28 pos-input rounded-lg px-2 py-1 text-[11px] font-mono uppercase">
+          <button type="button" onclick="crearCodigoSuperAdmin()" class="px-2.5 py-1 bg-emerald-500 text-slate-950 font-black rounded-lg text-[11px] active:scale-95">+ Clave</button>
+        </div>
+      </div>
+      <div id="sa-lista-codigos" class="space-y-1.5"></div>
+      <div class="border-t border-slate-700/70 pt-2">
+        <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1.5">Dispositivos Registrados</span>
+        <div id="sa-lista-dispositivos" class="space-y-1.5"></div>
+      </div>
+    </div>
+
+    <!-- Remote catalog editor -->
+    <div class="pos-card p-3 rounded-xl space-y-2.5">
+      <span class="text-[11px] font-black uppercase text-brand-accent block">🌮 3. Catálogo Remoto del Local</span>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+        <input type="text" id="sa-item-nombre" placeholder="Producto (ej. Quesadilla)" class="pos-input rounded-lg px-2 py-1.5 text-xs">
+        <input type="number" step="0.01" id="sa-item-precio" placeholder="Precio ($)" class="pos-input rounded-lg px-2 py-1.5 text-xs font-bold">
+        <input type="text" id="sa-item-icono" placeholder="Emoji (ej. 🧀)" value="🍽️" class="pos-input rounded-lg px-2 py-1.5 text-xs text-center">
+        <select id="sa-item-tipo" class="pos-input rounded-lg px-2 py-1.5 text-xs font-bold">
+          <option value="unitario">Unitario</option>
+          <option value="pesable">Pesable (/ Kg)</option>
+        </select>
+        <select id="sa-item-modo" class="pos-input rounded-lg px-2 py-1.5 text-xs font-bold">
+          <option value="directo">Directo (1 toque)</option>
+          <option value="carnes">Opciones múltiples</option>
+          <option value="contadores">Sabores con contador</option>
+        </select>
+        <button type="button" onclick="agregarProductoRemoteDraft()" class="py-1.5 px-2.5 bg-brand-accent text-slate-950 font-black rounded-lg text-xs active:scale-95">+ Añadir Item</button>
+      </div>
+      <input type="text" id="sa-item-opciones" placeholder="Opciones separadas por coma (ej. Maciza, Cuero o Coca, Boing)" class="w-full pos-input rounded-lg px-2.5 py-1.5 text-xs">
+      <div id="sa-lista-catalogo" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
+    </div>
+
+    <!-- Remote locations editor -->
+    <div class="pos-card p-3 rounded-xl space-y-2.5">
+      <span class="text-[11px] font-black uppercase text-brand-accent block">🪑 4. Mesas y Puntos de Venta</span>
+      <div class="flex gap-1.5">
+        <input type="text" id="sa-loc-nombre" placeholder="Nombre (ej. Mesa 7 o Llevar 4)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-1.5 text-xs">
+        <select id="sa-loc-tipo" class="pos-input rounded-lg px-2 py-1.5 text-xs font-bold">
+          <option value="mesa">Mesa</option>
+          <option value="llevar">Para Llevar</option>
+        </select>
+        <button type="button" onclick="agregarUbicacionRemoteDraft()" class="px-3 py-1.5 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+      </div>
+      <div id="sa-lista-ubicaciones" class="flex flex-wrap gap-1.5"></div>
+    </div>
+
+    <button type="button" onclick="guardarTenantSuperAdmin()" id="btn-sa-save" class="w-full py-3 bg-emerald-500 text-slate-950 font-black rounded-xl text-sm shadow-lg active:scale-95 transition">
+      💾 Publicar Configuración Remota al Local
+    </button>
+  </main>
+
   <!-- Modal: weighable carnitas by kilogram calculator -->
   <div id="modal-kilo" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
     <div class="bg-brand-card border border-slate-700 rounded-2xl w-full max-w-xs sm:max-w-sm max-h-[90dvh] overflow-y-auto p-4 space-y-3.5">
       <div class="flex justify-between items-center border-b border-slate-700 pb-2">
         <div>
-          <h3 class="font-black text-base text-brand-accent">Carnitas por Kilo</h3>
-          <p class="text-[11px] text-slate-400">Precio base: $340.00 / Kg</p>
+          <h3 id="kilo-modal-titulo" class="font-black text-base text-brand-accent">Carnitas por Kilo</h3>
+          <p id="kilo-modal-subtitulo" class="text-[11px] text-slate-400">Precio base: $340.00 / Kg</p>
         </div>
         <button onclick="cerrarModalKilo()" class="text-slate-400 font-bold text-lg px-2">✕</button>
       </div>
@@ -666,13 +762,13 @@
 
         <div class="grid grid-cols-3 gap-1.5 mt-2.5 w-full">
           <button onclick="sumarKilosModal(0.25)" class="py-2 bg-slate-800 rounded-lg border border-slate-600 text-xs font-bold text-white active:scale-95">
-            + 1/4 Kg <span class="block text-[10px] text-brand-accent">+$85</span>
+            + 1/4 Kg <span id="kilo-btn-25" class="block text-[10px] text-brand-accent">+$85</span>
           </button>
           <button onclick="sumarKilosModal(0.5)" class="py-2 bg-slate-800 rounded-lg border border-slate-600 text-xs font-bold text-white active:scale-95">
-            + 1/2 Kg <span class="block text-[10px] text-brand-accent">+$170</span>
+            + 1/2 Kg <span id="kilo-btn-50" class="block text-[10px] text-brand-accent">+$170</span>
           </button>
           <button onclick="sumarKilosModal(0.75)" class="py-2 bg-slate-800 rounded-lg border border-slate-600 text-xs font-bold text-white active:scale-95">
-            + 3/4 Kg <span class="block text-[10px] text-brand-accent">+$255</span>
+            + 3/4 Kg <span id="kilo-btn-75" class="block text-[10px] text-brand-accent">+$255</span>
           </button>
         </div>
       </div>
@@ -898,8 +994,194 @@
     </div>
   </div>
 
+  <!-- Modal: Product Activation Gate (links terminal to tenant with device cap) -->
+  <div id="modal-activacion" class="fixed inset-0 bg-black/85 hidden items-center justify-center p-4 z-[70]" onclick="cerrarModalActivacion()">
+    <div class="bg-brand-card border border-slate-600 rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <div>
+          <h3 class="font-black text-base text-brand-accent">🔑 Activación del Local</h3>
+          <p id="act-status-sub" class="text-[11px] text-slate-400">Vincula este dispositivo con su clave de producto</p>
+        </div>
+        <button type="button" onclick="cerrarModalActivacion()" class="text-slate-400 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div id="act-info-actual" class="hidden bg-slate-900/90 border border-emerald-500/40 rounded-xl p-2.5 text-xs space-y-0.5">
+        <span class="text-emerald-400 font-black block" id="act-info-nombre">Local Activo</span>
+        <span class="text-[10px] text-slate-400 font-mono block" id="act-info-meta">tenant_id • v1</span>
+      </div>
+
+      <div class="space-y-2.5">
+        <div>
+          <label for="act-sync-url" class="text-[10px] uppercase text-slate-300 font-bold block mb-1">URL del Servidor Cloudflare</label>
+          <input type="url" id="act-sync-url" placeholder="https://tu-worker.workers.dev" class="w-full min-w-0 pos-input rounded-xl p-2.5 text-xs font-mono">
+        </div>
+        <div>
+          <label for="act-codigo" class="text-[10px] uppercase text-slate-300 font-bold block mb-1">Código de Activación del Local</label>
+          <input type="text" id="act-codigo" placeholder="Ej. XXXX-2026-XXXX" class="w-full min-w-0 pos-input rounded-xl p-2.5 text-sm font-mono uppercase">
+        </div>
+        <div>
+          <label for="act-device-alias" class="text-[10px] uppercase text-slate-300 font-bold block mb-1">Nombre de este Dispositivo</label>
+          <input type="text" id="act-device-alias" placeholder="Ej. Caja Principal / Mesero 1" class="w-full min-w-0 pos-input rounded-xl p-2.5 text-xs font-bold">
+        </div>
+        <p id="act-error-msg" class="hidden text-[11px] text-red-400 font-bold"></p>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="guardarSoloAliasYUrlLocal()" class="py-2.5 px-3 bg-slate-800 text-slate-300 font-bold rounded-xl text-xs border border-slate-600 active:scale-95">
+          Solo Local
+        </button>
+        <button type="button" onclick="activarDispositivoEnServidor()" id="btn-act-submit" class="flex-1 py-2.5 bg-brand-accent text-slate-950 font-black rounded-xl text-xs shadow active:scale-95 transition">
+          🔑 Activar y Sincronizar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const PRECIO_KILO_CARNITAS = 340;
+    const DEFAULT_CARNES_ORDEN = ["Maciza", "Cuero", "Chamorro", "Barriga", "Buche", "Costilla", "Lengua"];
+
+    // Default stall object configuration preserving Taqueria El Jarocho on fresh or offline devices
+    const DEFAULT_TENANT_CONFIG = {
+      nombre_corto: "EL JAROCHO",
+      dias_operativos_semana: 6,
+      precio_kilo_default: 340,
+      etiqueta_zona: "Chory",
+      nota_izquierda: "Izquierda (5-6)",
+      nota_derecha: "Derecha (1-4)",
+      ubicaciones: [
+        { id: "Llevar 1", etiqueta: "🥡 Llevar 1", tipo: "llevar" },
+        { id: "Llevar 2", etiqueta: "🥡 Llevar 2", tipo: "llevar" },
+        { id: "Llevar 3", etiqueta: "🥡 Llevar 3", tipo: "llevar" },
+        { id: "Mesa 1", etiqueta: "Mesa 1", tipo: "mesa", col: 2, row: 2 },
+        { id: "Mesa 2", etiqueta: "Mesa 2", tipo: "mesa", col: 2, row: 3 },
+        { id: "Mesa 3", etiqueta: "Mesa 3", tipo: "mesa", col: 2, row: 4 },
+        { id: "Mesa 4", etiqueta: "Mesa 4", tipo: "mesa", col: 2, row: 5 },
+        { id: "Mesa 5", etiqueta: "Mesa 5", tipo: "mesa", col: 1, row: 4 },
+        { id: "Mesa 6", etiqueta: "Mesa 6", tipo: "mesa", col: 1, row: 5 }
+      ],
+      catalogo: [
+        {
+          id: 1, nombre: "Tacos", precio: 28, icono: "🌮", tipo: "unitario",
+          personalizable: true, modo_opciones: "carnes", singular: "taco", plural: "tacos",
+          opciones: [...DEFAULT_CARNES_ORDEN]
+        },
+        {
+          id: 2, nombre: "Tortas", precio: 50, icono: "🥖", tipo: "unitario",
+          personalizable: true, modo_opciones: "carnes", singular: "torta", plural: "tortas",
+          opciones: [...DEFAULT_CARNES_ORDEN]
+        },
+        {
+          id: 3, nombre: "Gorditas", precio: 40, icono: "🫓", tipo: "unitario",
+          personalizable: true, modo_opciones: "carnes", singular: "gordita", plural: "gorditas",
+          opciones: [...DEFAULT_CARNES_ORDEN]
+        },
+        {
+          id: 4, nombre: "Refrescos", precio: 28, icono: "🥤", tipo: "unitario",
+          personalizable: true, modo_opciones: "contadores",
+          opciones: [
+            { slug: "coca", nombre: "Coca", singular: "coca", plural: "cocas" },
+            { slug: "jarrito", nombre: "Jarrito", singular: "jarrito", plural: "jarritos" },
+            { slug: "boing", nombre: "Boing", singular: "boing", plural: "boings" }
+          ]
+        },
+        {
+          id: 5, nombre: "Carnitas x Kg", precio: 340, icono: "⚖️", tipo: "pesable",
+          personalizable: true, modo_opciones: "carnes",
+          opciones: [...DEFAULT_CARNES_ORDEN]
+        }
+      ]
+    };
+
+    function cargarTenantStateLocal() {
+      try {
+        const raw = localStorage.getItem("pos_tenant_state");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.config) return parsed;
+        }
+      } catch (_) {}
+      return {
+        tenant_id: "el_jarocho",
+        nombre: "Carnitas El Jarocho",
+        tipo_local: "taqueria",
+        config_version: 1,
+        config: JSON.parse(JSON.stringify(DEFAULT_TENANT_CONFIG))
+      };
+    }
+
+    let tenantState = cargarTenantStateLocal();
+
+    function guardarTenantStateLocal() {
+      localStorage.setItem("pos_tenant_state", JSON.stringify(tenantState));
+    }
+
+    function obtenerUbicacionesActivas() {
+      const lista = tenantState?.config?.ubicaciones;
+      return Array.isArray(lista) && lista.length > 0 ? lista : DEFAULT_TENANT_CONFIG.ubicaciones;
+    }
+
+    function obtenerCatalogoActivo() {
+      const cat = tenantState?.config?.catalogo;
+      return Array.isArray(cat) && cat.length > 0 ? cat : DEFAULT_TENANT_CONFIG.catalogo;
+    }
+
+    function obtenerPrecioKiloActivo() {
+      const pesable = obtenerCatalogoActivo().find(p => p.tipo === "pesable");
+      return Number(pesable?.precio || tenantState?.config?.precio_kilo_default || 340);
+    }
+
+    function obtenerDiasOpSemana() {
+      return Math.min(7, Math.max(1, Number(tenantState?.config?.dias_operativos_semana) || 6));
+    }
+
+    function migrarClavesLegacyLocalStorage() {
+      const pares = [
+        ["jarocho_sync_url", "pos_sync_url"],
+        ["jarocho_device_id", "pos_device_id"],
+        ["jarocho_device_alias", "pos_device_alias"]
+      ];
+      pares.forEach(([legacyKey, newKey]) => {
+        const oldVal = localStorage.getItem(legacyKey);
+        const newVal = localStorage.getItem(newKey);
+        if (oldVal && !newVal) localStorage.setItem(newKey, oldVal);
+      });
+    }
+
+    function obtenerSyncUrl() {
+      return (localStorage.getItem("pos_sync_url") || localStorage.getItem("jarocho_sync_url") || "").trim();
+    }
+
+    function obtenerDeviceToken() {
+      return (localStorage.getItem("pos_device_token") || "").trim();
+    }
+
+    function estaDispositivoActivado() {
+      return Boolean(obtenerSyncUrl() && obtenerDeviceToken());
+    }
+
+    function construirHeadersWorker(extra = {}) {
+      const headers = { ...extra };
+      const token = obtenerDeviceToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      return headers;
+    }
+
+    function aplicarIdentidadTenantUI() {
+      const nombreCorto = tenantState?.config?.nombre_corto || tenantState?.nombre || "POS LOCAL";
+      document.getElementById("label-tenant-nombre").innerText = nombreCorto;
+      document.title = `${tenantState?.nombre || nombreCorto} - POS`;
+
+      const pill = document.getElementById("btn-activation-pill");
+      if (pill) {
+        if (estaDispositivoActivado()) {
+          pill.innerText = `🔑 ${tenantState.tenant_id}`;
+          pill.className = "px-2 py-1.5 text-[10px] font-bold rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 transition truncate max-w-[115px]";
+        } else {
+          pill.innerText = "🔑 Activar";
+          pill.className = "px-2 py-1.5 text-[10px] font-bold rounded-lg bg-amber-500/15 border border-amber-500/50 text-amber-300 transition truncate max-w-[115px]";
+        }
+      }
+    }
 
     // Android hardware back-button navigation lock for modals and subviews
     function inicializarControlBotonAtrasAndroid() {
@@ -909,6 +1191,7 @@
       window.addEventListener("popstate", () => {
         window.history.pushState({ lock: true }, "", window.location.href);
 
+        const mActivacion = document.getElementById("modal-activacion");
         const mVerificarComensales = document.getElementById("modal-verificar-comensales");
         const mPersonalizar = document.getElementById("modal-personalizar-item");
         const mDetalle = document.getElementById("modal-detalle-orden");
@@ -916,6 +1199,7 @@
         const mCobro = document.getElementById("modal-cobro");
         const mAdmin = document.getElementById("modal-admin-login");
 
+        if (mActivacion && !mActivacion.classList.contains("hidden")) { cerrarModalActivacion(); return; }
         if (!mVerificarComensales.classList.contains("hidden")) { cerrarModalVerificarComensales(); return; }
         if (!mPersonalizar.classList.contains("hidden")) { cerrarModalPersonalizarItem(); return; }
         if (!mAdmin.classList.contains("hidden")) { cerrarModalAdmin(); return; }
@@ -926,9 +1210,10 @@
         const enCorte = !document.getElementById("vista-corte").classList.contains("hidden");
         const enAnalitica = !document.getElementById("vista-analitica").classList.contains("hidden");
         const enContaduria = !document.getElementById("vista-contaduria").classList.contains("hidden");
+        const enSuperadmin = !document.getElementById("vista-superadmin").classList.contains("hidden");
         const enOrdenMesa = !document.getElementById("subvista-orden-mesa").classList.contains("hidden");
 
-        if (enCorte || enAnalitica || enContaduria || enOrdenMesa) {
+        if (enCorte || enAnalitica || enContaduria || enSuperadmin || enOrdenMesa) {
           irAMapaMesas();
         }
       });
@@ -955,17 +1240,20 @@
       };
     }
 
-    // Device identity and Cloudflare Worker sync endpoint configuration
+    // Device identity and product activation gate handlers
     function obtenerMetadataDispositivo() {
-      let deviceId = localStorage.getItem("jarocho_device_id");
-      let deviceAlias = localStorage.getItem("jarocho_device_alias");
+      migrarClavesLegacyLocalStorage();
+      let deviceId = localStorage.getItem("pos_device_id");
+      let deviceAlias = localStorage.getItem("pos_device_alias");
 
       if (!deviceId) {
-        deviceId = `JAROCHO-${Math.random().toString(16).substring(2, 6).toUpperCase()}`;
+        deviceId = `POS-${Math.random().toString(16).substring(2, 6).toUpperCase()}`;
+        localStorage.setItem("pos_device_id", deviceId);
         localStorage.setItem("jarocho_device_id", deviceId);
       }
       if (!deviceAlias) {
         deviceAlias = "Terminal Principal";
+        localStorage.setItem("pos_device_alias", deviceAlias);
         localStorage.setItem("jarocho_device_alias", deviceAlias);
       }
 
@@ -973,19 +1261,165 @@
       return { device_id: deviceId, device_alias: deviceAlias, user_agent: navigator.userAgent };
     }
 
-    function configurarDispositivo() {
-      const actualAlias = localStorage.getItem("jarocho_device_alias") || "Terminal 1";
-      const nuevoAlias = prompt("Nombre de este teléfono:", actualAlias);
-      if (nuevoAlias && nuevoAlias.trim() !== "") {
-        localStorage.setItem("jarocho_device_alias", nuevoAlias.trim());
+    function abrirModalActivacion(mensajeError = null) {
+      const meta = obtenerMetadataDispositivo();
+      document.getElementById("act-sync-url").value = obtenerSyncUrl();
+      document.getElementById("act-codigo").value = localStorage.getItem("pos_last_activation_code") || "";
+      document.getElementById("act-device-alias").value = meta.device_alias || "";
+
+      const infoBox = document.getElementById("act-info-actual");
+      if (estaDispositivoActivado()) {
+        infoBox.classList.remove("hidden");
+        document.getElementById("act-info-nombre").innerText = `${tenantState.nombre} (${tenantState.tipo_local})`;
+        document.getElementById("act-info-meta").innerText = `tenant: ${tenantState.tenant_id} • config v${tenantState.config_version}`;
+      } else {
+        infoBox.classList.add("hidden");
       }
 
-      const actualEndpoint = localStorage.getItem("jarocho_sync_url") || "";
-      const nuevoEndpoint = prompt("URL del Servidor de Recepción:", actualEndpoint);
-      if (nuevoEndpoint !== null) {
-        localStorage.setItem("jarocho_sync_url", nuevoEndpoint.trim());
+      const errEl = document.getElementById("act-error-msg");
+      if (mensajeError) {
+        errEl.innerText = mensajeError;
+        errEl.classList.remove("hidden");
+      } else {
+        errEl.classList.add("hidden");
+        errEl.innerText = "";
+      }
+
+      document.getElementById("modal-activacion").classList.replace("hidden", "flex");
+    }
+
+    function cerrarModalActivacion() {
+      document.getElementById("modal-activacion").classList.replace("flex", "hidden");
+    }
+
+    function guardarSoloAliasYUrlLocal() {
+      const nuevoAlias = document.getElementById("act-device-alias").value.trim() || "Terminal Principal";
+      const nuevaUrl = document.getElementById("act-sync-url").value.trim().replace(/\/$/, "");
+      localStorage.setItem("pos_device_alias", nuevoAlias);
+      localStorage.setItem("jarocho_device_alias", nuevoAlias);
+      if (nuevaUrl) {
+        localStorage.setItem("pos_sync_url", nuevaUrl);
+        localStorage.setItem("jarocho_sync_url", nuevaUrl);
+      } else {
+        localStorage.removeItem("pos_sync_url");
+        localStorage.removeItem("jarocho_sync_url");
+        localStorage.removeItem("pos_device_token");
       }
       obtenerMetadataDispositivo();
+      aplicarIdentidadTenantUI();
+      actualizarBadgeSyncCorte();
+      cerrarModalActivacion();
+    }
+
+    async function hidratarMesasDesdeUbicaciones() {
+      const ubicaciones = obtenerUbicacionesActivas();
+      for (const ub of ubicaciones) {
+        if (!estadoMesas[ub.id]) {
+          const guardada = await db.mesas_activas.get(ub.id);
+          estadoMesas[ub.id] = guardada || {
+            mesa_id: ub.id, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null
+          };
+        }
+      }
+      if (!estadoMesas[mesaActual]) {
+        mesaActual = ubicaciones[0]?.id || "Mesa 1";
+      }
+    }
+
+    async function aplicarNuevaConfigTenant(payloadTenant, configVersion, configObj) {
+      if (payloadTenant) {
+        tenantState.tenant_id = payloadTenant.tenant_id || tenantState.tenant_id;
+        tenantState.nombre = payloadTenant.nombre || tenantState.nombre;
+        tenantState.tipo_local = payloadTenant.tipo_local || tenantState.tipo_local;
+      }
+      if (configVersion) tenantState.config_version = Number(configVersion);
+      if (configObj && typeof configObj === "object") {
+        tenantState.config = { ...DEFAULT_TENANT_CONFIG, ...configObj };
+      }
+      guardarTenantStateLocal();
+      aplicarIdentidadTenantUI();
+      await hidratarMesasDesdeUbicaciones();
+      renderizarCatalogo();
+      renderizarTodo();
+    }
+
+    async function activarDispositivoEnServidor() {
+      const syncUrl = document.getElementById("act-sync-url").value.trim().replace(/\/$/, "");
+      const code = document.getElementById("act-codigo").value.trim().toUpperCase();
+      const alias = document.getElementById("act-device-alias").value.trim() || "Terminal Principal";
+      const errEl = document.getElementById("act-error-msg");
+
+      if (!syncUrl || !code) {
+        errEl.innerText = "Ingresa la URL del servidor y el código de activación.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const meta = obtenerMetadataDispositivo();
+      const btn = document.getElementById("btn-act-submit");
+      btn.innerText = "⏳ Activando...";
+      btn.disabled = true;
+      errEl.classList.add("hidden");
+
+      try {
+        const res = await fetch(syncUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "activate_device",
+            code,
+            device_id: meta.device_id,
+            device_alias: alias
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.device_token) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        localStorage.setItem("pos_sync_url", syncUrl);
+        localStorage.setItem("jarocho_sync_url", syncUrl);
+        localStorage.setItem("pos_device_alias", alias);
+        localStorage.setItem("jarocho_device_alias", alias);
+        localStorage.setItem("pos_device_token", data.device_token);
+        localStorage.setItem("pos_last_activation_code", code);
+
+        obtenerMetadataDispositivo();
+        await aplicarNuevaConfigTenant(data.tenant, data.config_version, data.config);
+        await actualizarBadgeSyncCorte();
+        cerrarModalActivacion();
+        alert(`Dispositivo activado en ${tenantState.nombre} (${tenantState.tenant_id}).`);
+        ejecutarSyncSilencioso("activated");
+      } catch (err) {
+        errEl.innerText = err.message || "No se pudo activar el dispositivo.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.innerText = "🔑 Activar y Sincronizar";
+        btn.disabled = false;
+      }
+    }
+
+    async function sincronizarConfigRemota(forzar = false) {
+      const syncUrl = obtenerSyncUrl();
+      const token = obtenerDeviceToken();
+      if (!syncUrl || !token || navigator.onLine === false) return;
+
+      try {
+        const res = await fetch(`${syncUrl}?resource=config`, {
+          method: "GET",
+          headers: construirHeadersWorker()
+        });
+        if (res.status === 401) {
+          localStorage.removeItem("pos_device_token");
+          aplicarIdentidadTenantUI();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.ok && data.config && (forzar || Number(data.config_version) !== Number(tenantState.config_version))) {
+          await aplicarNuevaConfigTenant(data.tenant, data.config_version, data.config);
+        }
+      } catch (_) {}
     }
 
     // Offline-first IndexedDB storage via Dexie.js
@@ -1032,27 +1466,7 @@
       gastos_dia_eliminados_pendientes: "gasto_id, fecha_operativa, ghost_sent"
     });
 
-    const UBICACIONES_MAPA = [
-      { id: "Llevar 1", slot: "slot-llevar-1", etiqueta: "🥡 Llevar 1" },
-      { id: "Llevar 2", slot: "slot-llevar-2", etiqueta: "🥡 Llevar 2" },
-      { id: "Llevar 3", slot: "slot-llevar-3", etiqueta: "🥡 Llevar 3" },
-      { id: "Mesa 1", slot: "slot-mesa-1", etiqueta: "Mesa 1" },
-      { id: "Mesa 2", slot: "slot-mesa-2", etiqueta: "Mesa 2" },
-      { id: "Mesa 3", slot: "slot-mesa-3", etiqueta: "Mesa 3" },
-      { id: "Mesa 4", slot: "slot-mesa-4", etiqueta: "Mesa 4" },
-      { id: "Mesa 5", slot: "slot-mesa-5", etiqueta: "Mesa 5" },
-      { id: "Mesa 6", slot: "slot-mesa-6", etiqueta: "Mesa 6" }
-    ];
-
-    const CATALOGO = [
-      { id: 1, nombre: "Tacos", precio: 28, icono: "🌮", tipo: "unitario" },
-      { id: 2, nombre: "Tortas", precio: 50, icono: "🥖", tipo: "unitario" },
-      { id: 3, nombre: "Gorditas", precio: 40, icono: "🫓", tipo: "unitario" },
-      { id: 4, nombre: "Refrescos", precio: 28, icono: "🥤", tipo: "unitario" },
-      { id: 5, nombre: "Carnitas x Kg", precio: PRECIO_KILO_CARNITAS, icono: "⚖️", tipo: "pesable" }
-    ];
-
-    let mesaActual = "Mesa 1";
+    let mesaActual = obtenerUbicacionesActivas()[0]?.id || "Mesa 1";
     let estadoMesas = {};
     let fechaOperativaActiva = obtenerTiempoCDMX().fecha_operativa;
 
@@ -1127,17 +1541,20 @@
     async function inicializarApp() {
       inicializarControlBotonAtrasAndroid();
       obtenerMetadataDispositivo();
+      aplicarIdentidadTenantUI();
       actualizarEstadoAdminUI();
       await verificarCambioDeDiaAutomatico();
 
       // Continuous lifecycle hooks so mobile backgrounding or offline recovery never drops batches
       window.addEventListener("online", () => {
+        sincronizarConfigRemota();
         ejecutarSyncSilencioso("online");
       });
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
           ejecutarSyncSilencioso("background", { keepalive: true });
         } else {
+          sincronizarConfigRemota();
           ejecutarSyncSilencioso("resume");
         }
       });
@@ -1154,60 +1571,117 @@
         await ejecutarSyncSilencioso("interval");
       }, 60000);
 
-      for (const ub of UBICACIONES_MAPA) {
-        const guardada = await db.mesas_activas.get(ub.id);
-        estadoMesas[ub.id] = guardada || {
-          mesa_id: ub.id, comensales: 1, items: {}, fecha_apertura: null, hora_apertura_corta: null
-        };
-      }
+      await hidratarMesasDesdeUbicaciones();
       renderizarCatalogo();
       renderizarTodo();
       await actualizarBadgeSyncCorte();
-      await ejecutarSyncSilencioso("startup");
+
+      if (obtenerSyncUrl() && !obtenerDeviceToken()) {
+        abrirModalActivacion("Activa este dispositivo con tu clave de producto para conectar al servidor.");
+      } else {
+        await sincronizarConfigRemota();
+        await ejecutarSyncSilencioso("startup");
+      }
     }
 
-    // Floor map rendering, catalog management, and active order state
+    // Dynamic floor map rendering, catalog management, and active order state
     function calcularTotalMesa(nombreMesa) {
       const items = estadoMesas[nombreMesa]?.items || {};
       return Object.values(items).reduce((acc, i) => acc + (i.cantidad * i.precio_unitario), 0);
     }
 
     function calcularTotalEnMesasAbiertas() {
-      return UBICACIONES_MAPA.reduce((acc, ub) => acc + calcularTotalMesa(ub.id), 0);
+      return obtenerUbicacionesActivas().reduce((acc, ub) => acc + calcularTotalMesa(ub.id), 0);
+    }
+
+    function crearBotonUbicacionHtml(ub) {
+      const m = estadoMesas[ub.id] || { comensales: 1, items: {} };
+      const total = calcularTotalMesa(ub.id);
+      const ocupada = total > 0;
+      const clases = ocupada
+        ? "bg-amber-500/20 border-brand-accent text-white"
+        : "bg-brand-card/90 border-slate-700/80 text-slate-400";
+      const esParaLlevar = ub.tipo === "llevar" || ub.id.startsWith("Llevar");
+
+      return `
+        <button onclick="abrirOrdenDeMesa('${escaparHTML(ub.id)}')" class="w-full h-full min-h-[68px] rounded-2xl border-2 p-2 flex flex-col justify-between transition active:scale-95 shadow-md ${clases}">
+          <div class="flex justify-between items-center w-full gap-1">
+            <span class="font-black text-xs sm:text-sm truncate ${ocupada ? 'text-brand-accent' : 'text-slate-300'}">${escaparHTML(ub.etiqueta || ub.id)}</span>
+            ${ocupada && !esParaLlevar ? `<span class="text-[10px] bg-slate-900/90 px-1.5 py-0.5 rounded text-slate-200 font-bold shrink-0">👥 ${m.comensales}</span>` : ''}
+          </div>
+          <div class="text-right w-full">
+            <span class="font-black ${ocupada ? 'text-base sm:text-lg text-emerald-400' : 'text-[11px] text-slate-500 uppercase'}">
+              ${ocupada ? '$' + total.toFixed(2) : 'Libre'}
+            </span>
+          </div>
+        </button>
+      `;
     }
 
     function renderizarMapaSalon() {
+      const ubicaciones = obtenerUbicacionesActivas();
+      const grid = document.getElementById("grid-mapa-salon");
+      if (!grid) return;
+
       let sumaEnMesas = 0;
-      UBICACIONES_MAPA.forEach(ub => {
-        const contenedor = document.getElementById(ub.slot);
-        if (!contenedor) return;
+      ubicaciones.forEach(ub => { sumaEnMesas += calcularTotalMesa(ub.id); });
 
-        const m = estadoMesas[ub.id];
-        const total = calcularTotalMesa(ub.id);
-        sumaEnMesas += total;
-        const ocupada = total > 0;
+      const llevarItems = ubicaciones.filter(u => u.tipo === "llevar" || u.id.startsWith("Llevar"));
+      const mesaItems = ubicaciones.filter(u => !(u.tipo === "llevar" || u.id.startsWith("Llevar")));
+      const usaCoordenadas2D = mesaItems.length > 0 && mesaItems.every(u => Number(u.col) > 0 && Number(u.row) > 0);
 
-        const clases = ocupada
-          ? "bg-amber-500/20 border-brand-accent text-white"
-          : "bg-brand-card/90 border-slate-700/80 text-slate-400";
+      if (usaCoordenadas2D) {
+        const maxRow = Math.max(5, ...mesaItems.map(u => Number(u.row)));
+        grid.className = "flex-1 min-h-0 overflow-y-auto border-2 border-slate-700/80 rounded-2xl bg-slate-900/50 p-3 grid grid-cols-2 gap-2.5 relative shadow-inner";
+        grid.style.gridTemplateRows = `repeat(${maxRow + 1}, minmax(0, 1fr))`;
 
-        const esParaLlevar = ub.id.startsWith("Llevar");
+        const llevarCols = Math.max(1, Math.min(4, llevarItems.length));
+        const llevarHtml = llevarItems.length > 0
+          ? `<div class="col-span-2 row-start-1 grid gap-2 px-1 pb-1 border-b border-dashed border-slate-800" style="grid-template-columns: repeat(${llevarCols}, minmax(0, 1fr));">
+              ${llevarItems.map(u => `<div class="flex min-w-0">${crearBotonUbicacionHtml(u)}</div>`).join("")}
+            </div>`
+          : "";
 
-        contenedor.innerHTML = `
-          <button onclick="abrirOrdenDeMesa('${ub.id}')" class="w-full h-full rounded-2xl border-2 p-2 flex flex-col justify-between transition active:scale-95 shadow-md ${clases}">
-            <div class="flex justify-between items-center w-full gap-1">
-              <span class="font-black text-xs sm:text-sm truncate ${ocupada ? 'text-brand-accent' : 'text-slate-300'}">${ub.etiqueta}</span>
-              ${ocupada && !esParaLlevar ? `<span class="text-[10px] bg-slate-900/90 px-1.5 py-0.5 rounded text-slate-200 font-bold shrink-0">👥 ${m.comensales}</span>` : ''}
-            </div>
-            <div class="text-right w-full">
-              <span class="font-black ${ocupada ? 'text-base sm:text-lg text-emerald-400' : 'text-[11px] text-slate-500 uppercase'}">
-                ${ocupada ? '$' + total.toFixed(2) : 'Libre'}
-              </span>
-            </div>
-          </button>
-        `;
-      });
+        const zonaLabel = tenantState?.config?.etiqueta_zona
+          ? `<div class="col-start-1 row-start-2 flex items-center justify-center pointer-events-none">
+              <span class="text-[10px] uppercase tracking-widest text-slate-700 font-bold">${escaparHTML(tenantState.config.etiqueta_zona)}</span>
+            </div>`
+          : "";
+
+        const mesasHtml = mesaItems.map(u =>
+          `<div style="grid-column-start:${Number(u.col)};grid-row-start:${Number(u.row)};" class="flex min-w-0">${crearBotonUbicacionHtml(u)}</div>`
+        ).join("");
+
+        const pieIzq = escapeOrEmpty(tenantState?.config?.nota_izquierda);
+        const pieDer = escapeOrEmpty(tenantState?.config?.nota_derecha);
+        const footerHtml = (pieIzq || pieDer)
+          ? `<div class="col-span-2 flex items-center justify-between px-3 text-[10px] text-slate-600 font-semibold border-t border-dashed border-slate-800/70" style="grid-row-start:${maxRow + 1};">
+              <span>${pieIzq}</span>
+              <span>${pieDer}</span>
+            </div>`
+          : "";
+
+        grid.innerHTML = `${llevarHtml}${zonaLabel}${mesasHtml}${footerHtml}`;
+      } else {
+        grid.className = "flex-1 min-h-0 overflow-y-auto border-2 border-slate-700/80 rounded-2xl bg-slate-900/50 p-3 flex flex-col gap-2.5 relative shadow-inner";
+        grid.style.gridTemplateRows = "";
+        const llevarCols = Math.max(1, Math.min(4, llevarItems.length || 1));
+        const llevarHtml = llevarItems.length > 0
+          ? `<div class="grid gap-2 pb-2 border-b border-dashed border-slate-800 shrink-0" style="grid-template-columns: repeat(${llevarCols}, minmax(0, 1fr));">
+              ${llevarItems.map(u => `<div class="flex min-w-0">${crearBotonUbicacionHtml(u)}</div>`).join("")}
+            </div>`
+          : "";
+        const mesasHtml = `<div class="grid grid-cols-2 gap-2.5 flex-1 content-start">
+          ${mesaItems.map(u => `<div class="flex min-w-0">${crearBotonUbicacionHtml(u)}</div>`).join("")}
+        </div>`;
+        grid.innerHTML = `${llevarHtml}${mesasHtml}`;
+      }
+
       document.getElementById("resumen-salon-activo").innerText = `En mesas: $${sumaEnMesas.toFixed(2)}`;
+    }
+
+    function escapeOrEmpty(val) {
+      return val ? escaparHTML(val) : "";
     }
 
     function abrirOrdenDeMesa(nombreMesa) {
@@ -1227,21 +1701,25 @@
     function renderizarCatalogo() {
       const grid = document.getElementById("grid-productos");
       grid.innerHTML = "";
-      CATALOGO.forEach((p, idx) => {
+      const catalogo = obtenerCatalogoActivo();
+      catalogo.forEach((p, idx) => {
         const card = document.createElement("div");
         card.setAttribute("role", "button");
         card.setAttribute("tabindex", "0");
-        const spanClass = idx === 4 ? "col-span-2 bg-amber-500/15 border-amber-500/70" : "bg-brand-card border-slate-600/80";
+        const spanClass = (p.tipo === "pesable" || (catalogo.length % 2 === 1 && idx === catalogo.length - 1))
+          ? "col-span-2 bg-amber-500/15 border-amber-500/70"
+          : "bg-brand-card border-slate-600/80";
         card.className = `${spanClass} border active:border-brand-accent px-3 py-2.5 rounded-xl flex justify-between items-center gap-2 text-left shadow active:scale-95 transition cursor-pointer select-none`;
 
-        // Default to opening product customization directly on tap (no separate pencil button)
+        // Default to opening product customization directly on tap when options exist
+        const tieneOpciones = Array.isArray(p.opciones) && p.opciones.length > 0;
         const ejecutarAccionDirecta = () => {
           if (p.tipo === "pesable") {
-            abrirModalKilo(true);
-          } else if (p.personalizable !== false) {
+            abrirModalKilo(tieneOpciones, p);
+          } else if (p.personalizable !== false && tieneOpciones) {
             abrirModalPersonalizarItem(p.id);
           } else {
-            agregarItemAMesa(`${p.id}_directo`, p.nombre, p.precio, 1, null, {
+            agregarItemAMesa(`${p.id}_directo`, p.nombre, Number(p.precio) || 0, 1, null, {
               producto_base: p.nombre,
               especificacion_estado: "SIN_ESPECIFICAR",
               carnes: [],
@@ -1260,49 +1738,49 @@
 
         card.innerHTML = `
           <div class="min-w-0">
-            <span class="font-black text-xs sm:text-sm text-slate-100 block leading-tight truncate">${p.nombre}</span>
-            <span class="font-black text-xs sm:text-sm text-brand-accent">$${p.precio.toFixed(2)} ${p.tipo === 'pesable' ? '/ Kg' : ''}</span>
+            <span class="font-black text-xs sm:text-sm text-slate-100 block leading-tight truncate">${escaparHTML(p.nombre)}</span>
+            <span class="font-black text-xs sm:text-sm text-brand-accent">$${Number(p.precio).toFixed(2)} ${p.tipo === 'pesable' ? '/ Kg' : ''}</span>
           </div>
-          <span class="text-2xl shrink-0">${p.icono}</span>
+          <span class="text-2xl shrink-0">${escaparHTML(p.icono || '🍽️')}</span>
         `;
         grid.appendChild(card);
       });
     }
 
-    // Item customization modal state and handlers for meats and drinks
-    const CARNES_ORDEN = ["Maciza", "Cuero", "Chamorro", "Barriga", "Buche", "Costilla", "Lengua"];
-
-    const FORMAS_ITEM_COMIDA = {
-      1: { singular: "taco", plural: "tacos" },
-      2: { singular: "torta", plural: "tortas" },
-      3: { singular: "gordita", plural: "gorditas" }
-    };
-
-    const REFRESCOS_OPCIONES = [
-      { slug: "coca", nombre: "Coca", singular: "coca", plural: "cocas" },
-      { slug: "jarrito", nombre: "Jarrito", singular: "jarrito", plural: "jarritos" },
-      { slug: "boing", nombre: "Boing", singular: "boing", plural: "boings" }
-    ];
-
+    // Dynamic item customization modal state and handlers driven by tenant catalog
     let estadoPersonalizacion = {
       productoId: null,
-      esRefresco: false,
+      esContadores: false,
       cantidadComida: 1,
-      carnesSeleccionadas: [],
-      refrescos: { coca: 0, jarrito: 0, boing: 0 }
+      opcionesSeleccionadas: [],
+      contadores: {}
     };
 
+    function normalizarOpcionesContadores(opciones) {
+      return (opciones || []).map(opt => {
+        if (typeof opt === "string") {
+          const slug = opt.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+          return { slug, nombre: opt, singular: opt.toLowerCase(), plural: opt.toLowerCase() + "s" };
+        }
+        return opt;
+      });
+    }
+
     function abrirModalPersonalizarItem(productoId) {
-      const producto = CATALOGO.find(item => item.id === productoId);
+      const producto = obtenerCatalogoActivo().find(item => String(item.id) === String(productoId));
       if (!producto || producto.tipo === "pesable") return;
 
-      const esRefresco = producto.id === 4;
+      const esContadores = producto.modo_opciones === "contadores" || producto.id === 4;
+      const opcionesCont = esContadores ? normalizarOpcionesContadores(producto.opciones) : [];
+      const contadoresInit = {};
+      opcionesCont.forEach(o => { contadoresInit[o.slug] = 0; });
+
       estadoPersonalizacion = {
         productoId: producto.id,
-        esRefresco,
+        esContadores,
         cantidadComida: 1,
-        carnesSeleccionadas: [],
-        refrescos: { coca: 0, jarrito: 0, boing: 0 }
+        opcionesSeleccionadas: [],
+        contadores: contadoresInit
       };
 
       const errEl = document.getElementById("pers-error-msg");
@@ -1314,10 +1792,11 @@
       const bloqueComida = document.getElementById("pers-bloque-comida");
       const bloqueRefrescos = document.getElementById("pers-bloque-refrescos");
 
-      if (esRefresco) {
+      if (esContadores) {
         headerComida.classList.add("hidden");
         headerRefresco.classList.remove("hidden");
         headerRefresco.classList.add("flex");
+        headerRefresco.querySelector("h3").innerText = `${producto.icono || '🥤'} Personalizar ${producto.nombre}`;
         bloqueComida.classList.add("hidden");
         bloqueRefrescos.classList.remove("hidden");
       } else {
@@ -1342,13 +1821,13 @@
       renderizarModalPersonalizar();
     }
 
-    function toggleCarnePersonalizada(carne) {
-      const lista = estadoPersonalizacion.carnesSeleccionadas;
-      const idx = lista.indexOf(carne);
+    function toggleCarnePersonalizada(opcion) {
+      const lista = estadoPersonalizacion.opcionesSeleccionadas;
+      const idx = lista.indexOf(opcion);
       if (idx >= 0) {
         lista.splice(idx, 1);
       } else {
-        lista.push(carne);
+        lista.push(opcion);
       }
       renderizarModalPersonalizar();
     }
@@ -1357,40 +1836,47 @@
       const errEl = document.getElementById("pers-error-msg");
       errEl.classList.add("hidden");
       errEl.innerText = "";
-      const actual = estadoPersonalizacion.refrescos[slug] || 0;
-      estadoPersonalizacion.refrescos[slug] = Math.max(0, actual + delta);
+      const actual = estadoPersonalizacion.contadores[slug] || 0;
+      estadoPersonalizacion.contadores[slug] = Math.max(0, actual + delta);
       renderizarModalPersonalizar();
     }
 
     function construirTextoPreviewPersonalizacion() {
-      if (estadoPersonalizacion.esRefresco) {
+      const producto = obtenerCatalogoActivo().find(item => String(item.id) === String(estadoPersonalizacion.productoId));
+      if (!producto) return { texto: "", vacio: true };
+
+      if (estadoPersonalizacion.esContadores) {
+        const opcionesCont = normalizarOpcionesContadores(producto.opciones);
         const partes = [];
-        REFRESCOS_OPCIONES.forEach(opt => {
-          const cant = estadoPersonalizacion.refrescos[opt.slug] || 0;
+        opcionesCont.forEach(opt => {
+          const cant = estadoPersonalizacion.contadores[opt.slug] || 0;
           if (cant > 0) {
             partes.push(`${cant} ${cant === 1 ? opt.singular : opt.plural}`);
           }
         });
         if (partes.length === 0) {
-          return { texto: "Selecciona tus refrescos", vacio: true };
+          return { texto: `Selecciona opciones de ${producto.nombre.toLowerCase()}`, vacio: true };
         }
         return { texto: partes.join(", "), vacio: false };
       }
 
-      const forma = FORMAS_ITEM_COMIDA[estadoPersonalizacion.productoId];
+      const singular = producto.singular || producto.nombre.toLowerCase();
+      const plural = producto.plural || producto.nombre.toLowerCase();
       const qty = estadoPersonalizacion.cantidadComida;
-      const etiqueta = qty === 1 ? forma.singular : forma.plural;
-      const carnes = estadoPersonalizacion.carnesSeleccionadas;
-      if (carnes.length === 0) {
+      const etiqueta = qty === 1 ? singular : plural;
+      const ops = estadoPersonalizacion.opcionesSeleccionadas;
+      if (ops.length === 0) {
         return { texto: `${qty} ${etiqueta} (s/especificar)`, vacio: false };
       }
       return {
-        texto: `${qty} ${etiqueta} de ${carnes.map(c => c.toLowerCase()).join(" c/ ")}`,
+        texto: `${qty} ${etiqueta} de ${ops.map(c => c.toLowerCase()).join(" c/ ")}`,
         vacio: false
       };
     }
 
     function renderizarModalPersonalizar() {
+      const producto = obtenerCatalogoActivo().find(item => String(item.id) === String(estadoPersonalizacion.productoId));
+      if (!producto) return;
       const previewEl = document.getElementById("pers-preview-texto");
       const preview = construirTextoPreviewPersonalizacion();
       previewEl.innerText = preview.texto;
@@ -1398,11 +1884,12 @@
         ? "font-bold text-xs text-slate-400 italic leading-snug"
         : "font-black text-sm text-white leading-snug";
 
-      if (estadoPersonalizacion.esRefresco) {
+      if (estadoPersonalizacion.esContadores) {
         const gridRef = document.getElementById("pers-grid-refrescos");
         gridRef.innerHTML = "";
-        REFRESCOS_OPCIONES.forEach(opt => {
-          const cant = estadoPersonalizacion.refrescos[opt.slug] || 0;
+        const opcionesCont = normalizarOpcionesContadores(producto.opciones);
+        opcionesCont.forEach(opt => {
+          const cant = estadoPersonalizacion.contadores[opt.slug] || 0;
           const activo = cant > 0;
           const bloque = document.createElement("div");
           bloque.setAttribute("role", "button");
@@ -1420,11 +1907,11 @@
               : "bg-slate-900 border-slate-700 text-slate-200"
           }`;
           bloque.innerHTML = `
-            <span class="font-black text-xs ${activo ? "text-brand-accent" : "text-slate-100"}">${opt.nombre}</span>
+            <span class="font-black text-xs ${activo ? "text-brand-accent" : "text-slate-100"}">${escaparHTML(opt.nombre)}</span>
             <div class="flex items-center justify-center gap-1 w-full">
-              <button type="button" onclick="event.stopPropagation(); ajustarCantidadRefresco('${opt.slug}', -1)" class="w-6 h-7 bg-slate-800 text-brand-accent font-black text-sm rounded-lg border border-slate-700 active:scale-90 flex items-center justify-center">-</button>
+              <button type="button" onclick="event.stopPropagation(); ajustarCantidadRefresco('${escaparHTML(opt.slug)}', -1)" class="w-6 h-7 bg-slate-800 text-brand-accent font-black text-sm rounded-lg border border-slate-700 active:scale-90 flex items-center justify-center">-</button>
               <span class="font-black text-sm w-5 text-center text-white">${cant}</span>
-              <button type="button" onclick="event.stopPropagation(); ajustarCantidadRefresco('${opt.slug}', 1)" class="w-6 h-7 bg-slate-800 text-brand-accent font-black text-sm rounded-lg border border-slate-700 active:scale-90 flex items-center justify-center">+</button>
+              <button type="button" onclick="event.stopPropagation(); ajustarCantidadRefresco('${escaparHTML(opt.slug)}', 1)" class="w-6 h-7 bg-slate-800 text-brand-accent font-black text-sm rounded-lg border border-slate-700 active:scale-90 flex items-center justify-center">+</button>
             </div>
           `;
           gridRef.appendChild(bloque);
@@ -1435,38 +1922,41 @@
       document.getElementById("pers-cantidad-comida").innerText = estadoPersonalizacion.cantidadComida;
       const gridCarnes = document.getElementById("pers-grid-carnes");
       gridCarnes.innerHTML = "";
-      CARNES_ORDEN.forEach((carne, idx) => {
-        const seleccionada = estadoPersonalizacion.carnesSeleccionadas.includes(carne);
-        const spanUltima = idx === CARNES_ORDEN.length - 1 ? "col-span-2" : "";
+      const opciones = Array.isArray(producto.opciones) ? producto.opciones : DEFAULT_CARNES_ORDEN;
+      opciones.forEach((op, idx) => {
+        const seleccionada = estadoPersonalizacion.opcionesSeleccionadas.includes(op);
+        const spanUltima = (opciones.length % 2 === 1 && idx === opciones.length - 1) ? "col-span-2" : "";
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.onclick = () => toggleCarnePersonalizada(carne);
+        btn.onclick = () => toggleCarnePersonalizada(op);
         btn.className = `${spanUltima} py-2.5 px-3 rounded-xl border text-xs transition active:scale-95 ${
           seleccionada
             ? "bg-brand-accent text-slate-950 border-brand-accent font-black shadow-md"
             : "bg-slate-900 text-slate-200 border-slate-700 font-bold"
         }`;
-        btn.innerText = carne;
+        btn.innerText = op;
         gridCarnes.appendChild(btn);
       });
     }
 
     async function confirmarItemPersonalizado() {
-      const producto = CATALOGO.find(item => item.id === estadoPersonalizacion.productoId);
+      const producto = obtenerCatalogoActivo().find(item => String(item.id) === String(estadoPersonalizacion.productoId));
       if (!producto) return;
 
-      if (estadoPersonalizacion.esRefresco) {
-        const seleccionados = REFRESCOS_OPCIONES.filter(opt => (estadoPersonalizacion.refrescos[opt.slug] || 0) > 0);
+      if (estadoPersonalizacion.esContadores) {
+        const opcionesCont = normalizarOpcionesContadores(producto.opciones);
+        const seleccionados = opcionesCont.filter(opt => (estadoPersonalizacion.contadores[opt.slug] || 0) > 0);
         if (seleccionados.length === 0) {
           const errEl = document.getElementById("pers-error-msg");
-          errEl.innerText = "Selecciona al menos un refresco.";
+          errEl.innerText = "Selecciona al menos una opción.";
           errEl.classList.remove("hidden");
           return;
         }
         for (const opt of seleccionados) {
-          const cant = estadoPersonalizacion.refrescos[opt.slug];
-          await agregarItemAMesa(`4_${opt.slug}`, `Refresco (${opt.nombre})`, producto.precio, cant, null, {
-            producto_base: "Refrescos",
+          const cant = estadoPersonalizacion.contadores[opt.slug];
+          const prefijo = producto.nombre === "Refrescos" ? "Refresco" : producto.nombre;
+          await agregarItemAMesa(`${producto.id}_${opt.slug}`, `${prefijo} (${opt.nombre})`, Number(producto.precio), cant, null, {
+            producto_base: producto.nombre,
             especificacion_estado: "ESPECIFICADO",
             carnes: [],
             sabor_refresco: opt.nombre
@@ -1477,34 +1967,49 @@
       }
 
       const qty = estadoPersonalizacion.cantidadComida;
-      const carnes = estadoPersonalizacion.carnesSeleccionadas;
-      if (carnes.length === 0) {
-        await agregarItemAMesa(`${producto.id}_sin_especificar`, `${producto.nombre} (s/especificar)`, producto.precio, qty, null, {
+      const opcionesProd = Array.isArray(producto.opciones) ? producto.opciones : DEFAULT_CARNES_ORDEN;
+      const ops = estadoPersonalizacion.opcionesSeleccionadas;
+      if (ops.length === 0) {
+        await agregarItemAMesa(`${producto.id}_sin_especificar`, `${producto.nombre} (s/especificar)`, Number(producto.precio), qty, null, {
           producto_base: producto.nombre,
           especificacion_estado: "SIN_ESPECIFICAR",
           carnes: [],
           sabor_refresco: null
         });
       } else {
-        const ordenCanonico = [...carnes].sort((a, b) => CARNES_ORDEN.indexOf(a) - CARNES_ORDEN.indexOf(b));
-        const slugCarnes = ordenCanonico.map(c => c.toLowerCase()).join("_");
-        const keyId = `${producto.id}_${slugCarnes}`;
-        const label = `${producto.nombre} de ${carnes.map(c => c.toLowerCase()).join(" c/ ")}`;
-        await agregarItemAMesa(keyId, label, producto.precio, qty, null, {
+        const ordenCanonico = [...ops].sort((a, b) => opcionesProd.indexOf(a) - opcionesProd.indexOf(b));
+        const slugOps = ordenCanonico.map(c => c.toLowerCase()).join("_");
+        const keyId = `${producto.id}_${slugOps}`;
+        const label = `${producto.nombre} de ${ops.map(c => c.toLowerCase()).join(" c/ ")}`;
+        await agregarItemAMesa(keyId, label, Number(producto.precio), qty, null, {
           producto_base: producto.nombre,
           especificacion_estado: "ESPECIFICADO",
-          carnes: [...carnes],
+          carnes: [...ops],
           sabor_refresco: null
         });
       }
       cerrarModalPersonalizarItem();
     }
 
-    // Weighable carnitas modal helpers (kilograms <-> MXN conversion) and optional meat cuts
+    // Weighable product modal helpers (kilograms <-> MXN conversion) and dynamic option cuts
+    let productoKiloActivo = null;
     let modoCarnesKiloActivo = false;
     let carnesKiloSeleccionadas = [];
 
-    function abrirModalKilo(conCarnes = false) {
+    function abrirModalKilo(conCarnes = false, producto = null) {
+      productoKiloActivo = producto || obtenerCatalogoActivo().find(p => p.tipo === "pesable") || {
+        id: 5, nombre: "Carnitas x Kg", precio: obtenerPrecioKiloActivo(), opciones: DEFAULT_CARNES_ORDEN
+      };
+      const precioKg = Number(productoKiloActivo.precio) || obtenerPrecioKiloActivo();
+      document.getElementById("kilo-modal-titulo").innerText = productoKiloActivo.nombre;
+      document.getElementById("kilo-modal-subtitulo").innerText = `Precio base: $${precioKg.toFixed(2)} / Kg`;
+      const b25 = document.getElementById("kilo-btn-25");
+      const b50 = document.getElementById("kilo-btn-50");
+      const b75 = document.getElementById("kilo-btn-75");
+      if (b25) b25.innerText = `+$${Math.round(precioKg * 0.25)}`;
+      if (b50) b50.innerText = `+$${Math.round(precioKg * 0.5)}`;
+      if (b75) b75.innerText = `+$${Math.round(precioKg * 0.75)}`;
+
       modoCarnesKiloActivo = Boolean(conCarnes);
       carnesKiloSeleccionadas = [];
       document.getElementById("kilo-bloque-carnes").classList.toggle("hidden", !modoCarnesKiloActivo);
@@ -1531,7 +2036,8 @@
       const previewEl = document.getElementById("kilo-preview-texto");
       if (!previewEl) return;
       const kg = parseFloat(document.getElementById("input-kilos-modal").value) || 0;
-      const kgTexto = `${kg} Kg de carnitas`;
+      const baseNombre = (productoKiloActivo?.nombre || "Carnitas x Kg").replace(/\s*x\s*Kg/i, "").trim().toLowerCase();
+      const kgTexto = `${kg} Kg de ${baseNombre}`;
       if (carnesKiloSeleccionadas.length === 0) {
         previewEl.innerText = `${kgTexto} (s/especificar)`;
       } else {
@@ -1544,9 +2050,12 @@
       const gridCarnes = document.getElementById("kilo-grid-carnes");
       if (!gridCarnes) return;
       gridCarnes.innerHTML = "";
-      CARNES_ORDEN.forEach((carne, idx) => {
+      const opciones = Array.isArray(productoKiloActivo?.opciones) && productoKiloActivo.opciones.length > 0
+        ? productoKiloActivo.opciones
+        : DEFAULT_CARNES_ORDEN;
+      opciones.forEach((carne, idx) => {
         const seleccionada = carnesKiloSeleccionadas.includes(carne);
-        const spanUltima = idx === CARNES_ORDEN.length - 1 ? "col-span-2" : "";
+        const spanUltima = (opciones.length % 2 === 1 && idx === opciones.length - 1) ? "col-span-2" : "";
         const btn = document.createElement("button");
         btn.type = "button";
         btn.onclick = () => toggleCarneKilo(carne);
@@ -1561,9 +2070,10 @@
     }
 
     function setearKilosModal(kg) {
+      const precioKg = Number(productoKiloActivo?.precio) || obtenerPrecioKiloActivo();
       const limpio = Math.max(0, Number(kg.toFixed(3)));
       document.getElementById("input-kilos-modal").value = limpio;
-      document.getElementById("input-pesos-carnitas-modal").value = Math.round(limpio * PRECIO_KILO_CARNITAS);
+      document.getElementById("input-pesos-carnitas-modal").value = Math.round(limpio * precioKg);
       actualizarPreviewKilo();
     }
 
@@ -1573,14 +2083,16 @@
     }
 
     function recalcularDesdeKilosModal() {
+      const precioKg = Number(productoKiloActivo?.precio) || obtenerPrecioKiloActivo();
       const kg = parseFloat(document.getElementById("input-kilos-modal").value) || 0;
-      document.getElementById("input-pesos-carnitas-modal").value = Math.round(kg * PRECIO_KILO_CARNITAS);
+      document.getElementById("input-pesos-carnitas-modal").value = Math.round(kg * precioKg);
       actualizarPreviewKilo();
     }
 
     function recalcularDesdePesosModal() {
+      const precioKg = Number(productoKiloActivo?.precio) || obtenerPrecioKiloActivo();
       const pesos = parseFloat(document.getElementById("input-pesos-carnitas-modal").value) || 0;
-      document.getElementById("input-kilos-modal").value = Number((pesos / PRECIO_KILO_CARNITAS).toFixed(3));
+      document.getElementById("input-kilos-modal").value = Number((pesos / precioKg).toFixed(3));
       actualizarPreviewKilo();
     }
 
@@ -1588,19 +2100,24 @@
       const kg = parseFloat(document.getElementById("input-kilos-modal").value) || 0;
       const pesos = parseFloat(document.getElementById("input-pesos-carnitas-modal").value) || 0;
       if (kg <= 0 || pesos <= 0) { alert("Ingresa una cantidad válida."); return; }
+      const prodNombre = productoKiloActivo?.nombre || "Carnitas x Kg";
+      const prodId = productoKiloActivo?.id || 5;
+      const baseEtiqueta = prodNombre === "Carnitas x Kg" ? "Carnitas" : prodNombre.replace(/\s*x\s*Kg/i, "").trim();
+      const opcionesProd = Array.isArray(productoKiloActivo?.opciones) ? productoKiloActivo.opciones : DEFAULT_CARNES_ORDEN;
+
       if (carnesKiloSeleccionadas.length === 0) {
-        await agregarItemAMesa(`5_kg_${kg}_${pesos}_sin_especificar`, `Carnitas (${kg} Kg) (s/especificar)`, pesos, 1, kg, {
-          producto_base: "Carnitas x Kg",
+        await agregarItemAMesa(`${prodId}_kg_${kg}_${pesos}_sin_especificar`, `${baseEtiqueta} (${kg} Kg) (s/especificar)`, pesos, 1, kg, {
+          producto_base: prodNombre,
           especificacion_estado: "SIN_ESPECIFICAR",
           carnes: [],
           sabor_refresco: null
         });
       } else {
-        const ordenCanonico = [...carnesKiloSeleccionadas].sort((a, b) => CARNES_ORDEN.indexOf(a) - CARNES_ORDEN.indexOf(b));
+        const ordenCanonico = [...carnesKiloSeleccionadas].sort((a, b) => opcionesProd.indexOf(a) - opcionesProd.indexOf(b));
         const slugCarnes = ordenCanonico.map(c => c.toLowerCase()).join("_");
-        const label = `Carnitas (${kg} Kg) de ${carnesKiloSeleccionadas.map(c => c.toLowerCase()).join(" c/ ")}`;
-        await agregarItemAMesa(`5_kg_${kg}_${pesos}_${slugCarnes}`, label, pesos, 1, kg, {
-          producto_base: "Carnitas x Kg",
+        const label = `${baseEtiqueta} (${kg} Kg) de ${carnesKiloSeleccionadas.map(c => c.toLowerCase()).join(" c/ ")}`;
+        await agregarItemAMesa(`${prodId}_kg_${kg}_${pesos}_${slugCarnes}`, label, pesos, 1, kg, {
+          producto_base: prodNombre,
           especificacion_estado: "ESPECIFICADO",
           carnes: [...carnesKiloSeleccionadas],
           sabor_refresco: null
@@ -1950,6 +2467,8 @@
       const fechaCorte = fechaRef || t.fecha_operativa;
       const sufijo = Math.random().toString(16).slice(2, 6);
       return {
+        tenant_id: tenantState.tenant_id,
+        tipo_local: tenantState.tipo_local,
         batch_id: `batch_${fechaCorte}_${deviceMeta.device_id}_${Date.now()}_${sufijo}`,
         fecha_operativa_corte: fechaCorte,
         enviado_en: t.iso_cdmx,
@@ -1970,13 +2489,15 @@
       };
     }
 
-    // Builds an accounting event payload targeting /Volumes/jarocho/jarochotacos/raw_contaduria
+    // Builds an accounting event payload targeting multi-tenant raw_contaduria Volume
     async function construirPayloadContaduria(tipoEvento, fechaOperativa, datosExtra = {}) {
       const deviceMeta = obtenerMetadataDispositivo();
       const t = obtenerTiempoCDMX();
       const sufijo = Math.random().toString(16).slice(2, 6);
       return {
         action: "save_accounting",
+        tenant_id: tenantState.tenant_id,
+        tipo_local: tenantState.tipo_local,
         event_id: `cont_${tipoEvento.toLowerCase()}_${fechaOperativa || t.fecha_operativa}_${Date.now()}_${sufijo}`,
         tipo_evento: tipoEvento,
         fecha_operativa: fechaOperativa || t.fecha_operativa,
@@ -2044,7 +2565,7 @@
     async function actualizarBadgeSyncCorte() {
       const badge = document.getElementById("badge-estado-sync");
       if (!badge) return;
-      const syncUrl = localStorage.getItem("jarocho_sync_url");
+      const syncUrl = obtenerSyncUrl();
       const pendOrd = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).filter(o => o.sync_status === 0).count();
       const pendCanc = await db.cancelaciones_pendientes.count();
       const pendGast = await db.gastos_dia_locales.where("fecha_operativa").equals(fechaOperativaActiva).filter(g => g.sync_status === 0).count();
@@ -2055,6 +2576,11 @@
       if (!syncUrl) {
         badge.innerText = "Sin servidor";
         badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-600/60";
+        return;
+      }
+      if (!obtenerDeviceToken()) {
+        badge.innerText = "🔑 Sin activar";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
         return;
       }
       if (totalPend === 0) {
@@ -2105,12 +2631,17 @@
     async function enviarLoteWorker(syncUrl, payload, opciones = {}) {
       const fetchOpts = {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: construirHeadersWorker({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload)
       };
       if (opciones.keepalive) fetchOpts.keepalive = true;
 
       const res = await fetch(syncUrl, fetchOpts);
+      if (res.status === 401) {
+        localStorage.removeItem("pos_device_token");
+        aplicarIdentidadTenantUI();
+        throw new Error("Dispositivo no activado o revocado. Activa el local nuevamente.");
+      }
       const raw = await res.text();
       let parsed = null;
       try { parsed = raw ? JSON.parse(raw) : null; } catch (_) {}
@@ -2123,8 +2654,8 @@
 
     // Drains persistent outbox per batch with exponential backoff so a failed batch never blocks others
     async function drenarColaPendienteSilenciosa(opciones = {}) {
-      const syncUrl = localStorage.getItem("jarocho_sync_url");
-      if (!syncUrl || navigator.onLine === false) return;
+      const syncUrl = obtenerSyncUrl();
+      if (!syncUrl || !obtenerDeviceToken() || navigator.onLine === false) return;
 
       const ahora = Date.now();
       const cola = await db.cola_envios_pendientes.toArray();
@@ -2164,7 +2695,7 @@
       try {
         await drenarColaPendienteSilenciosa({
           keepalive: Boolean(opciones.keepalive),
-          forzar: razon === "online" || razon === "resume"
+          forzar: razon === "online" || razon === "resume" || razon === "activated"
         });
 
         const t = obtenerTiempoCDMX();
@@ -2187,8 +2718,8 @@
         const tieneGastos = deltaGastos.length > 0 || deltaGastosElim.length > 0;
         if (!tieneVentas && !tieneGastos) return;
 
-        const syncUrl = localStorage.getItem("jarocho_sync_url");
-        if (!syncUrl || navigator.onLine === false) {
+        const syncUrl = obtenerSyncUrl();
+        if (!syncUrl || !obtenerDeviceToken() || navigator.onLine === false) {
           if (tieneVentas) await encolarPendientesSinDuplicar(deltaOrdenes, deltaCancelaciones, t.fecha_operativa);
           if (tieneGastos) {
             const pGastos = await construirPayloadContaduria("GASTOS_DIA", t.fecha_operativa, {
@@ -2260,7 +2791,7 @@
       const deltaCancelaciones = cancelaciones.filter(c => (c.ghost_sent ?? 0) === 0);
       const deltaGastos = gastosPend.filter(g => (g.ghost_sent ?? 0) === 0);
       const deltaGastosElim = gastosElim.filter(g => (g.ghost_sent ?? 0) === 0);
-      const syncUrl = localStorage.getItem("jarocho_sync_url");
+      const syncUrl = obtenerSyncUrl();
 
       const construirRespaldoPendientes = async () => {
         const restantesCola = await db.cola_envios_pendientes.toArray();
@@ -2286,10 +2817,10 @@
         return payloadRespaldo;
       };
 
-      if (!syncUrl) {
+      if (!syncUrl || !obtenerDeviceToken()) {
         const respaldo = await construirRespaldoPendientes();
         descargarBlobJSON(respaldo, `respaldo_${respaldo.batch_id}.json`);
-        alert("Sin URL de Servidor configurada. Se descargó el respaldo automático y los registros siguen en Local.");
+        abrirModalActivacion(!syncUrl ? "Configura la URL del servidor o activa el dispositivo." : "Activa el dispositivo con tu clave de producto para enviar al servidor.");
         return;
       }
 
@@ -2410,9 +2941,9 @@
     }
 
     async function descargarAnaliticaServidor() {
-      const syncUrl = localStorage.getItem("jarocho_sync_url");
-      if (!syncUrl) {
-        alert("Configura primero la URL del Servidor tocando el encabezado 'EL JAROCHO'.");
+      const syncUrl = obtenerSyncUrl();
+      if (!syncUrl || !obtenerDeviceToken()) {
+        abrirModalActivacion("Activa el dispositivo con tu clave de producto para consultar la analítica.");
         return;
       }
 
@@ -2423,9 +2954,19 @@
       if (btnCont) { btnCont.innerText = "⏳ Consultando..."; btnCont.disabled = true; }
 
       try {
-        const res = await fetch(syncUrl, { method: "GET" });
+        const res = await fetch(syncUrl, { method: "GET", headers: construirHeadersWorker() });
+        if (res.status === 401) {
+          localStorage.removeItem("pos_device_token");
+          aplicarIdentidadTenantUI();
+          abrirModalActivacion("Tu token expiró o fue revocado. Activa este dispositivo nuevamente.");
+          return;
+        }
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+
+        if (data.config_version && Number(data.config_version) !== Number(tenantState.config_version)) {
+          sincronizarConfigRemota(true);
+        }
 
         datosOroCache = data;
         document.getElementById("label-ultima-act-analitica").innerText = `Actualizado: ${data.ultima_actualizacion || 'Reciente'}`;
@@ -3058,11 +3599,21 @@
       return sessionStorage.getItem("jarocho_admin_unlocked") === "1";
     }
 
+    function obtenerRolAdmin() {
+      return sessionStorage.getItem("pos_admin_role") || "local_admin";
+    }
+
+    function esSuperAdminActivo() {
+      return esModoAdminActivo() && obtenerRolAdmin() === "superadmin" && Boolean(sessionStorage.getItem("pos_super_admin_key"));
+    }
+
     function actualizarEstadoAdminUI() {
       const activo = esModoAdminActivo();
+      const esSuper = esSuperAdminActivo();
       document.getElementById("btn-tab-contaduria").classList.toggle("hidden", !activo);
+      document.getElementById("btn-tab-superadmin").classList.toggle("hidden", !esSuper);
       const lockBtn = document.getElementById("btn-admin-mode");
-      lockBtn.innerText = activo ? "🔓" : "🔒";
+      lockBtn.innerText = activo ? (esSuper ? "👑" : "🔓") : "🔒";
       lockBtn.className = activo
         ? "shrink-0 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-emerald-500/20 border border-emerald-500/60 text-emerald-300 transition"
         : "shrink-0 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 border border-slate-700 text-slate-300 transition";
@@ -3092,11 +3643,11 @@
     async function validarAccesoAdmin() {
       const password = document.getElementById("input-admin-password").value;
       const errEl = document.getElementById("admin-login-error");
-      const syncUrl = localStorage.getItem("jarocho_sync_url");
+      const syncUrl = obtenerSyncUrl();
 
-      if (!syncUrl) {
-        errEl.innerText = "Configura primero la URL del Servidor tocando 'EL JAROCHO'.";
-        errEl.classList.remove("hidden");
+      if (!syncUrl || !obtenerDeviceToken()) {
+        cerrarModalAdmin();
+        abrirModalActivacion("Activa primero el dispositivo con su clave de producto.");
         return;
       }
       if (!password) {
@@ -3113,18 +3664,27 @@
       try {
         const res = await fetch(syncUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: construirHeadersWorker({ "Content-Type": "application/json" }),
           body: JSON.stringify({ action: "verify_admin", password })
         });
+        if (res.status === 401 && !res.headers.get("Content-Type")?.includes("json")) {
+          throw new Error("Dispositivo no autorizado.");
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
           throw new Error(data.error || "Contraseña incorrecta.");
         }
 
         sessionStorage.setItem("jarocho_admin_unlocked", "1");
+        sessionStorage.setItem("pos_admin_role", data.role || "local_admin");
+        if (data.role === "superadmin" && data.super_admin_key) {
+          sessionStorage.setItem("pos_super_admin_key", data.super_admin_key);
+        } else {
+          sessionStorage.removeItem("pos_super_admin_key");
+        }
         actualizarEstadoAdminUI();
         cerrarModalAdmin();
-        cambiarVista("contaduria");
+        cambiarVista(data.role === "superadmin" ? "superadmin" : "contaduria");
       } catch (err) {
         errEl.innerText = err.message || "Error al verificar acceso.";
         errEl.classList.remove("hidden");
@@ -3136,9 +3696,333 @@
 
     function cerrarSesionAdmin() {
       sessionStorage.removeItem("jarocho_admin_unlocked");
+      sessionStorage.removeItem("pos_admin_role");
+      sessionStorage.removeItem("pos_super_admin_key");
       actualizarEstadoAdminUI();
-      if (!document.getElementById("vista-contaduria").classList.contains("hidden")) {
+      if (!document.getElementById("vista-contaduria").classList.contains("hidden") || !document.getElementById("vista-superadmin").classList.contains("hidden")) {
         irAMapaMesas();
+      }
+    }
+
+    // Super-Admin remote multi-tenant management console
+    let saTenantsCache = [];
+    let saTenantDraft = null;
+
+    async function llamarSuperAdminApi(payload) {
+      const syncUrl = obtenerSyncUrl();
+      const saKey = sessionStorage.getItem("pos_super_admin_key") || "";
+      if (!syncUrl || !saKey) throw new Error("Sesión Super-Admin no disponible.");
+
+      const res = await fetch(syncUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Super-Admin-Key": saKey
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function cargarTenantsSuperAdmin() {
+      const btn = document.getElementById("btn-sa-refresh");
+      if (btn) { btn.innerText = "⏳"; btn.disabled = true; }
+      try {
+        const data = await llamarSuperAdminApi({ action: "superadmin_list_tenants" });
+        saTenantsCache = data.tenants || [];
+        const sel = document.getElementById("sa-select-tenant");
+        const prev = sel.value;
+        sel.innerHTML = "";
+        saTenantsCache.forEach(t => {
+          const opt = document.createElement("option");
+          opt.value = t.tenant_id;
+          opt.innerText = `${t.nombre} (${t.tenant_id} • ${t.tipo_local})`;
+          sel.appendChild(opt);
+        });
+        if (prev && saTenantsCache.some(t => t.tenant_id === prev)) {
+          sel.value = prev;
+        }
+        alSeleccionarTenantSuperAdmin();
+      } catch (err) {
+        alert(`Error al cargar locales: ${err.message}`);
+      } finally {
+        if (btn) { btn.innerText = "🔄 Cargar"; btn.disabled = false; }
+      }
+    }
+
+    function alSeleccionarTenantSuperAdmin() {
+      const id = document.getElementById("sa-select-tenant").value;
+      const found = saTenantsCache.find(t => t.tenant_id === id);
+      if (!found) return;
+      saTenantDraft = JSON.parse(JSON.stringify(found));
+      renderizarEditorTenantSuperAdmin();
+    }
+
+    function nuevoLocalSuperAdmin() {
+      saTenantDraft = {
+        tenant_id: "",
+        nombre: "",
+        tipo_local: "taqueria",
+        activo: true,
+        max_dispositivos: 3,
+        admin_pin: "1234",
+        config: {
+          nombre_corto: "",
+          dias_operativos_semana: 6,
+          precio_kilo_default: 340,
+          ubicaciones: [
+            { id: "Llevar 1", etiqueta: "🥡 Llevar 1", tipo: "llevar" },
+            { id: "Mesa 1", etiqueta: "Mesa 1", tipo: "mesa" },
+            { id: "Mesa 2", etiqueta: "Mesa 2", tipo: "mesa" }
+          ],
+          catalogo: []
+        },
+        devices: [],
+        codes: []
+      };
+      renderizarEditorTenantSuperAdmin();
+    }
+
+    function renderizarEditorTenantSuperAdmin() {
+      if (!saTenantDraft) return;
+      const cfg = saTenantDraft.config || {};
+      document.getElementById("sa-tenant-id").value = saTenantDraft.tenant_id || "";
+      document.getElementById("sa-tenant-tipo").value = saTenantDraft.tipo_local || "taqueria";
+      document.getElementById("sa-tenant-nombre").value = saTenantDraft.nombre || "";
+      document.getElementById("sa-tenant-corto").value = cfg.nombre_corto || saTenantDraft.nombre || "";
+      document.getElementById("sa-tenant-maxdev").value = saTenantDraft.max_dispositivos || 3;
+      document.getElementById("sa-tenant-pin").value = saTenantDraft.admin_pin || "";
+      document.getElementById("sa-tenant-dias").value = cfg.dias_operativos_semana || 6;
+      document.getElementById("sa-tenant-activo").checked = saTenantDraft.activo !== false;
+
+      // Activation codes
+      const codesEl = document.getElementById("sa-lista-codigos");
+      const codes = saTenantDraft.codes || [];
+      codesEl.innerHTML = codes.length === 0
+        ? `<p class="text-[11px] text-slate-500 italic">Sin claves generadas aún para este local.</p>`
+        : codes.map(c => `
+            <div class="flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-700/70 text-xs gap-2">
+              <div class="min-w-0">
+                <span class="font-mono font-black ${Number(c.active) === 1 ? 'text-emerald-300' : 'text-slate-500 line-through'}">${escaparHTML(c.code)}</span>
+                <span class="text-[10px] text-slate-400 ml-2">máx ${c.max_uses} usos</span>
+              </div>
+              <button type="button" onclick="toggleCodigoSuperAdmin('${escaparHTML(c.code)}', ${Number(c.active) === 1 ? 'false' : 'true'})" class="px-2 py-1 rounded text-[10px] font-bold ${Number(c.active) === 1 ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'}">
+                ${Number(c.active) === 1 ? 'Desactivar' : 'Activar'}
+              </button>
+            </div>
+          `).join("");
+
+      // Registered devices
+      const devEl = document.getElementById("sa-lista-dispositivos");
+      const devs = saTenantDraft.devices || [];
+      devEl.innerHTML = devs.length === 0
+        ? `<p class="text-[11px] text-slate-500 italic">Ningún dispositivo vinculado todavía.</p>`
+        : devs.map(d => `
+            <div class="flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-700/70 text-xs gap-2">
+              <div class="min-w-0">
+                <span class="font-bold text-white block truncate">${escaparHTML(d.device_alias)} <span class="font-mono text-[10px] text-slate-400">(${escaparHTML(d.device_id)})</span></span>
+                <span class="text-[9px] ${Number(d.active) === 1 ? 'text-emerald-400' : 'text-red-400'}">${Number(d.active) === 1 ? 'Activo' : 'Revocado'} • Últ. vez: ${escaparHTML(d.last_seen_at || '-')}</span>
+              </div>
+              ${Number(d.active) === 1 ? `<button type="button" onclick="revocarDispositivoSuperAdmin('${escaparHTML(saTenantDraft.tenant_id)}', '${escaparHTML(d.device_id)}')" class="px-2 py-1 bg-red-500/20 text-red-300 rounded text-[10px] font-bold shrink-0">Revocar</button>` : ''}
+            </div>
+          `).join("");
+
+      // Remote catalog list
+      const catEl = document.getElementById("sa-lista-catalogo");
+      const cat = cfg.catalogo || [];
+      catEl.innerHTML = cat.length === 0
+        ? `<p class="text-[11px] text-slate-500 italic">Sin productos en el catálogo.</p>`
+        : cat.map((item, idx) => `
+            <div class="flex justify-between items-center bg-slate-900/80 px-2.5 py-2 rounded-lg border border-slate-700/70 text-xs gap-2">
+              <div class="min-w-0">
+                <span class="font-bold text-white block truncate">${escaparHTML(item.icono || '🍽️')} ${escaparHTML(item.nombre)} — $${Number(item.precio).toFixed(2)} ${item.tipo === 'pesable' ? '/ Kg' : ''}</span>
+                <span class="text-[10px] text-slate-400 block truncate">${item.modo_opciones || 'directo'} • ${Array.isArray(item.opciones) ? item.opciones.map(o => typeof o === 'string' ? o : o.nombre).join(', ') : 'sin opciones'}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="editarPrecioProductoDraft(${idx})" class="px-2 py-1 bg-slate-800 text-amber-300 border border-slate-600 rounded text-[10px] font-bold">$</button>
+                <button type="button" onclick="eliminarProductoRemoteDraft(${idx})" class="px-2 py-1 bg-red-500/20 text-red-300 rounded text-[10px] font-bold">🗑️</button>
+              </div>
+            </div>
+          `).join("");
+
+      // Locations list
+      const locEl = document.getElementById("sa-lista-ubicaciones");
+      const locs = cfg.ubicaciones || [];
+      locEl.innerHTML = locs.map((u, idx) => `
+        <span class="inline-flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-200">
+          ${escaparHTML(u.etiqueta || u.id)}
+          <button type="button" onclick="eliminarUbicacionRemoteDraft(${idx})" class="text-red-400 font-black">×</button>
+        </span>
+      `).join("");
+    }
+
+    function editarPrecioProductoDraft(idx) {
+      const item = saTenantDraft?.config?.catalogo?.[idx];
+      if (!item) return;
+      const nuevo = prompt(`Nuevo precio para ${item.nombre}:`, item.precio);
+      if (nuevo === null) return;
+      const num = parseFloat(nuevo);
+      if (!Number.isNaN(num) && num >= 0) {
+        item.precio = num;
+        renderizarEditorTenantSuperAdmin();
+      }
+    }
+
+    function eliminarProductoRemoteDraft(idx) {
+      if (!saTenantDraft?.config?.catalogo) return;
+      saTenantDraft.config.catalogo.splice(idx, 1);
+      renderizarEditorTenantSuperAdmin();
+    }
+
+    function agregarProductoRemoteDraft() {
+      if (!saTenantDraft) return;
+      saTenantDraft.config = saTenantDraft.config || {};
+      saTenantDraft.config.catalogo = saTenantDraft.config.catalogo || [];
+
+      const nombre = document.getElementById("sa-item-nombre").value.trim();
+      const precio = parseFloat(document.getElementById("sa-item-precio").value);
+      const icono = document.getElementById("sa-item-icono").value.trim() || "🍽️";
+      const tipo = document.getElementById("sa-item-tipo").value;
+      const modo = document.getElementById("sa-item-modo").value;
+      const opsRaw = document.getElementById("sa-item-opciones").value.trim();
+
+      if (!nombre || Number.isNaN(precio) || precio < 0) {
+        alert("Ingresa un nombre y precio válido para el producto.");
+        return;
+      }
+
+      const listaOps = opsRaw ? opsRaw.split(",").map(s => s.trim()).filter(Boolean) : [];
+      const maxId = saTenantDraft.config.catalogo.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0);
+      const nuevo = {
+        id: maxId + 1,
+        nombre,
+        precio,
+        icono,
+        tipo,
+        personalizable: modo !== "directo" && listaOps.length > 0,
+        modo_opciones: modo === "directo" ? "directo" : modo,
+        singular: nombre.toLowerCase(),
+        plural: nombre.toLowerCase(),
+        opciones: modo === "contadores"
+          ? listaOps.map(o => ({ slug: o.toLowerCase().replace(/[^a-z0-9]+/g, "_"), nombre: o, singular: o.toLowerCase(), plural: o.toLowerCase() + "s" }))
+          : listaOps
+      };
+
+      saTenantDraft.config.catalogo.push(nuevo);
+      document.getElementById("sa-item-nombre").value = "";
+      document.getElementById("sa-item-precio").value = "";
+      document.getElementById("sa-item-opciones").value = "";
+      renderizarEditorTenantSuperAdmin();
+    }
+
+    function agregarUbicacionRemoteDraft() {
+      if (!saTenantDraft) return;
+      saTenantDraft.config = saTenantDraft.config || {};
+      saTenantDraft.config.ubicaciones = saTenantDraft.config.ubicaciones || [];
+      const nombre = document.getElementById("sa-loc-nombre").value.trim();
+      const tipo = document.getElementById("sa-loc-tipo").value;
+      if (!nombre) return;
+      saTenantDraft.config.ubicaciones.push({
+        id: nombre,
+        etiqueta: tipo === "llevar" ? `🥡 ${nombre}` : nombre,
+        tipo
+      });
+      document.getElementById("sa-loc-nombre").value = "";
+      renderizarEditorTenantSuperAdmin();
+    }
+
+    function eliminarUbicacionRemoteDraft(idx) {
+      if (!saTenantDraft?.config?.ubicaciones) return;
+      saTenantDraft.config.ubicaciones.splice(idx, 1);
+      renderizarEditorTenantSuperAdmin();
+    }
+
+    async function guardarTenantSuperAdmin() {
+      if (!saTenantDraft) return;
+      const tenantId = document.getElementById("sa-tenant-id").value.trim().toLowerCase();
+      const nombre = document.getElementById("sa-tenant-nombre").value.trim();
+      const tipoLocal = document.getElementById("sa-tenant-tipo").value.trim().toLowerCase() || "taqueria";
+      const nombreCorto = document.getElementById("sa-tenant-corto").value.trim() || nombre.toUpperCase();
+      const maxDev = Math.max(1, parseInt(document.getElementById("sa-tenant-maxdev").value, 10) || 3);
+      const adminPin = document.getElementById("sa-tenant-pin").value.trim() || "1234";
+      const diasOp = Math.min(7, Math.max(1, parseInt(document.getElementById("sa-tenant-dias").value, 10) || 6));
+      const activo = document.getElementById("sa-tenant-activo").checked;
+
+      if (!tenantId || !nombre) {
+        alert("ID único y nombre del local son obligatorios.");
+        return;
+      }
+
+      const btn = document.getElementById("btn-sa-save");
+      btn.innerText = "⏳ Publicando...";
+      btn.disabled = true;
+      try {
+        saTenantDraft.config = {
+          ...(saTenantDraft.config || {}),
+          nombre_corto: nombreCorto,
+          dias_operativos_semana: diasOp
+        };
+        const res = await llamarSuperAdminApi({
+          action: "superadmin_upsert_tenant",
+          tenant_id: tenantId,
+          nombre,
+          tipo_local: tipoLocal,
+          max_dispositivos: maxDev,
+          admin_pin: adminPin,
+          activo,
+          config: saTenantDraft.config
+        });
+        alert(`Configuración publicada para '${res.tenant_id}' (v${res.config_version}).`);
+        await cargarTenantsSuperAdmin();
+        if (tenantId === tenantState.tenant_id) {
+          await sincronizarConfigRemota(true);
+        }
+      } catch (err) {
+        alert(`Error al publicar: ${err.message}`);
+      } finally {
+        btn.innerText = "💾 Publicar Configuración Remota al Local";
+        btn.disabled = false;
+      }
+    }
+
+    async function crearCodigoSuperAdmin() {
+      const tenantId = document.getElementById("sa-tenant-id").value.trim().toLowerCase();
+      if (!tenantId) { alert("Selecciona o guarda primero un local."); return; }
+      const customCode = document.getElementById("sa-new-code").value.trim().toUpperCase();
+      const maxUses = Math.max(1, parseInt(document.getElementById("sa-tenant-maxdev").value, 10) || 3);
+      try {
+        const res = await llamarSuperAdminApi({
+          action: "superadmin_create_code",
+          tenant_id: tenantId,
+          code: customCode,
+          max_uses: maxUses
+        });
+        document.getElementById("sa-new-code").value = "";
+        alert(`Clave creada: ${res.code}`);
+        await cargarTenantsSuperAdmin();
+      } catch (err) {
+        alert(`Error al crear clave: ${err.message}`);
+      }
+    }
+
+    async function revocarDispositivoSuperAdmin(tenantId, deviceId) {
+      if (!confirm(`¿Revocar el dispositivo ${deviceId}? Se liberará su cupo en el local.`)) return;
+      try {
+        await llamarSuperAdminApi({ action: "superadmin_revoke_device", tenant_id: tenantId, device_id: deviceId });
+        await cargarTenantsSuperAdmin();
+      } catch (err) {
+        alert(`Error: ${err.message}`);
+      }
+    }
+
+    async function toggleCodigoSuperAdmin(code, active) {
+      try {
+        await llamarSuperAdminApi({ action: "superadmin_toggle_code", code, active });
+        await cargarTenantsSuperAdmin();
+      } catch (err) {
+        alert(`Error: ${err.message}`);
       }
     }
 
@@ -3575,8 +4459,8 @@
     }
 
     async function despacharEventoContaduria(payload) {
-      const syncUrl = localStorage.getItem("jarocho_sync_url");
-      if (!syncUrl || navigator.onLine === false) {
+      const syncUrl = obtenerSyncUrl();
+      if (!syncUrl || !obtenerDeviceToken() || navigator.onLine === false) {
         await encolarEventoContaduria(payload, payload.fecha_operativa);
         return { encolado: true };
       }
@@ -3890,7 +4774,7 @@
 
       const listasSemana = listas.filter(l => l.anio_semana === semanaRef);
       const totalInsumosSemana = listasSemana.reduce((acc, l) => acc + (Number(l.total_lista) || 0), 0);
-      const diasOpSemana = 6;
+      const diasOpSemana = obtenerDiasOpSemana();
 
       let insumosPeriodo = 0;
       let detPasivos = "";
@@ -3949,17 +4833,22 @@
         : "text-base sm:text-lg font-black text-red-400 shrink-0";
     }
 
-    // Switches between POS floor map, daily closeout, Gold analytics, and admin accounting tabs
+    // Switches between POS floor map, daily closeout, Gold analytics, admin accounting, and Super-Admin tabs
     function cambiarVista(vista) {
       const adminActivo = esModoAdminActivo();
-      if (vista === "contaduria" && !adminActivo) {
+      const superActivo = esSuperAdminActivo();
+      if ((vista === "contaduria" || vista === "superadmin") && !adminActivo) {
         abrirModalAdmin();
         return;
       }
-      ["comanda", "corte", "analitica", "contaduria"].forEach(v => {
+      if (vista === "superadmin" && !superActivo) {
+        vista = "contaduria";
+      }
+      ["comanda", "corte", "analitica", "contaduria", "superadmin"].forEach(v => {
         document.getElementById(`vista-${v}`).classList.toggle("hidden", v !== vista);
         const btn = document.getElementById(`btn-tab-${v}`);
-        const hiddenClass = (v === "contaduria" && !adminActivo) ? " hidden" : "";
+        if (!btn) return;
+        const hiddenClass = ((v === "contaduria" && !adminActivo) || (v === "superadmin" && !superActivo)) ? " hidden" : "";
         btn.className = (v === vista
           ? "flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-brand-accent text-slate-900 transition"
           : "flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition") + hiddenClass;
@@ -3970,6 +4859,7 @@
         cargarCorteDelDia();
       }
       if (vista === "contaduria") renderizarContaduria();
+      if (vista === "superadmin") cargarTenantsSuperAdmin();
     }
 
     // Register root-scoped service worker for offline PWA support on GitHub Pages
