@@ -1,6 +1,6 @@
 // Root-scoped Service Worker for offline PWA caching on GitHub Pages.
 // Kept at repository root so its scope covers index.html without custom HTTP headers.
-const CACHE_NAME = 'jarocho-pos-v7.0';
+const CACHE_NAME = 'jarocho-pos-v7.1';
 const ASSETS = [
   './',
   './index.html',

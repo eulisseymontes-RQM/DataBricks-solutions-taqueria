@@ -1,0 +1,17 @@
+# Copy to wrangler.toml (git-ignored) only if deploying via Wrangler CLI.
+# Deploying via the Cloudflare Web Dashboard does not require this file.
+name = "pos-multitenant-gateway"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pos_multitenant_db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+DATABRICKS_BASE_VOLUME = "/Volumes/pos_lakehouse/core"
+# Configure encrypted secrets via Cloudflare Dashboard or Wrangler CLI:
+# npx wrangler secret put DATABRICKS_HOST
+# npx wrangler secret put DATABRICKS_TOKEN
+# npx wrangler secret put SUPER_ADMIN_KEY
