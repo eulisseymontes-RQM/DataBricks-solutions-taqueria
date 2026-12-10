@@ -4255,7 +4255,12 @@
       return data;
     }
 
-    async function cargarTenantsSuperAdmin() {
+    function sanitizarTenantIdLocal(val) {
+      const clean = String(val || "").trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "_");
+      return clean;
+    }
+
+    async function cargarTenantsSuperAdmin(selectedIdOverride = null) {
       const btn = document.getElementById("btn-sa-refresh");
       if (btn) { btn.innerText = "⏳"; btn.disabled = true; }
       try {
@@ -4270,8 +4275,11 @@
           opt.innerText = `${t.nombre} (${t.tenant_id} • ${t.tipo_local})`;
           sel.appendChild(opt);
         });
-        if (prev && saTenantsCache.some(t => t.tenant_id === prev)) {
-          sel.value = prev;
+        const targetId = selectedIdOverride && saTenantsCache.some(t => t.tenant_id === selectedIdOverride)
+          ? selectedIdOverride
+          : (prev && saTenantsCache.some(t => t.tenant_id === prev) ? prev : (saTenantsCache[0]?.tenant_id || ""));
+        if (targetId) {
+          sel.value = targetId;
         }
         alSeleccionarTenantSuperAdmin();
       } catch (err) {
@@ -4468,9 +4476,10 @@
       renderizarEditorTenantSuperAdmin();
     }
 
-    async function guardarTenantSuperAdmin() {
-      if (!saTenantDraft) return;
-      const tenantId = document.getElementById("sa-tenant-id").value.trim().toLowerCase();
+    async function guardarTenantSuperAdmin(silencioso = false) {
+      if (!saTenantDraft) return null;
+      const tenantId = sanitizarTenantIdLocal(document.getElementById("sa-tenant-id").value);
+      document.getElementById("sa-tenant-id").value = tenantId;
       const nombre = document.getElementById("sa-tenant-nombre").value.trim();
       const tipoLocal = document.getElementById("sa-tenant-tipo").value.trim().toLowerCase() || "taqueria";
       const nombreCorto = document.getElementById("sa-tenant-corto").value.trim() || nombre.toUpperCase();
@@ -4481,7 +4490,7 @@
 
       if (!tenantId || !nombre) {
         alert("ID único y nombre del local son obligatorios.");
-        return;
+        return null;
       }
 
       const btn = document.getElementById("btn-sa-save");
@@ -4503,13 +4512,17 @@
           activo,
           config: saTenantDraft.config
         });
-        alert(`Configuración publicada para '${res.tenant_id}' (v${res.config_version}).`);
-        await cargarTenantsSuperAdmin();
-        if (tenantId === tenantState.tenant_id) {
+        if (!silencioso) {
+          alert(`Configuración publicada para '${res.tenant_id}' (v${res.config_version}).`);
+        }
+        await cargarTenantsSuperAdmin(res.tenant_id);
+        if (res.tenant_id === tenantState.tenant_id) {
           await sincronizarConfigRemota(true);
         }
+        return res;
       } catch (err) {
         alert(`Error al publicar: ${err.message}`);
+        return null;
       } finally {
         btn.innerText = "💾 Publicar Configuración Remota al Local";
         btn.disabled = false;
@@ -4517,8 +4530,22 @@
     }
 
     async function crearCodigoSuperAdmin() {
-      const tenantId = document.getElementById("sa-tenant-id").value.trim().toLowerCase();
-      if (!tenantId) { alert("Selecciona o guarda primero un local."); return; }
+      const tenantId = sanitizarTenantIdLocal(document.getElementById("sa-tenant-id").value);
+      document.getElementById("sa-tenant-id").value = tenantId;
+      if (!tenantId) { alert("Ingresa el ID único del local antes de generar una clave."); return; }
+
+      // Ensure parent tenant exists in D1 before inserting activation_codes (avoids FOREIGN KEY constraint failures)
+      const existeEnServidor = saTenantsCache.some(t => t.tenant_id === tenantId);
+      if (!existeEnServidor) {
+        const nombre = document.getElementById("sa-tenant-nombre").value.trim();
+        if (!nombre) {
+          alert("Primero ingresa el ID único y el Nombre Completo del nuevo local antes de generar una clave.");
+          return;
+        }
+        const saved = await guardarTenantSuperAdmin(true);
+        if (!saved) return;
+      }
+
       const customCode = document.getElementById("sa-new-code").value.trim().toUpperCase();
       const maxUses = Math.max(1, parseInt(document.getElementById("sa-tenant-maxdev").value, 10) || 3);
       try {
@@ -4529,8 +4556,8 @@
           max_uses: maxUses
         });
         document.getElementById("sa-new-code").value = "";
-        alert(`Clave creada: ${res.code}`);
-        await cargarTenantsSuperAdmin();
+        alert(`Clave creada para '${tenantId}': ${res.code}`);
+        await cargarTenantsSuperAdmin(tenantId);
       } catch (err) {
         alert(`Error al crear clave: ${err.message}`);
       }

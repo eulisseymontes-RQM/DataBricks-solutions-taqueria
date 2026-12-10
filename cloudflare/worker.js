@@ -290,17 +290,37 @@ async function handleSuperAdminAction(payload, env) {
   }
 
   if (action === "superadmin_create_code") {
-    const tenantId = String(payload.tenant_id || "").trim();
+    const tenantId = sanitizeFileSegment(String(payload.tenant_id || "").trim().toLowerCase(), "");
     const maxUses = Math.min(50, Math.max(1, Number(payload.max_uses) || 3));
     const customCode = String(payload.code || "").trim().toUpperCase();
+    if (!tenantId) {
+      return jsonResponse({ ok: false, error: "tenant_id es obligatorio." }, 400);
+    }
+
+    const parentTenant = await env.DB.prepare("SELECT tenant_id FROM tenants WHERE tenant_id = ? LIMIT 1")
+      .bind(tenantId)
+      .first();
+    if (!parentTenant) {
+      return jsonResponse({
+        ok: false,
+        error: `El local '${tenantId}' aún no existe en la base de datos. Guarda/publica el local antes de crear una clave.`
+      }, 404);
+    }
+
     const generated = customCode || `${tenantId.slice(0, 4).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const dupCode = await env.DB.prepare("SELECT code FROM activation_codes WHERE UPPER(code) = ? LIMIT 1")
+      .bind(generated)
+      .first();
+    if (dupCode) {
+      return jsonResponse({ ok: false, error: `La clave '${generated}' ya existe.` }, 409);
+    }
 
     await env.DB.prepare(`
       INSERT INTO activation_codes (code, tenant_id, max_uses, active, expires_at)
       VALUES (?, ?, ?, 1, ?)
     `).bind(generated, tenantId, maxUses, payload.expires_at || null).run();
 
-    return jsonResponse({ ok: true, code: generated });
+    return jsonResponse({ ok: true, code: generated, tenant_id: tenantId });
   }
 
   if (action === "superadmin_revoke_device") {
