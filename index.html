@@ -364,6 +364,11 @@
 
   <!-- Admin accounting view: global period controls, summary synthesis, Entradas and Salidas -->
   <main id="vista-contaduria" class="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 pb-10 hidden space-y-3">
+    <div id="contaduria-workspace-root" class="space-y-3">
+    <div id="cont-remote-banner" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-2 flex justify-between items-center gap-2">
+      <span id="cont-remote-banner-txt" class="text-[11px] font-black text-amber-300 truncate">🌐 Contaduría Remota • Sin consumo de tokens</span>
+      <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-slate-900 text-amber-300 border border-amber-500/40 shrink-0">Super-Admin</span>
+    </div>
     <div class="pos-card p-3 rounded-xl flex items-center gap-2 shrink-0">
       <div class="grid grid-cols-2 gap-1.5 flex-1 min-w-0">
         <select id="cont-select-tipo-periodo" onchange="actualizarOpcionesPeriodoContaduria()" class="pos-input rounded-lg p-2 text-xs font-bold min-w-0">
@@ -428,7 +433,7 @@
       <section id="panel-cont-entradas" class="space-y-3">
         <div id="cont-placeholder-entradas" class="bg-brand-card/60 border border-slate-800 rounded-xl p-4 text-center text-slate-400">
           <p class="text-xs font-bold text-slate-300">Entradas basadas en Estadística del Servidor</p>
-          <p class="text-[11px] text-slate-500 mt-1">Presiona "Actualizar" para cargar las gráficas y calcular los activos del periodo.</p>
+          <p id="cont-placeholder-entradas-sub" class="text-[11px] text-slate-500 mt-1">Presiona "Actualizar" para cargar las gráficas y calcular los activos del periodo.</p>
         </div>
 
         <div id="cont-contenido-entradas" class="space-y-3 hidden">
@@ -622,6 +627,7 @@
       </section>
 
       </div>
+    </div>
   </main>
 
   <!-- Super-Admin remote multi-tenant management console -->
@@ -629,7 +635,7 @@
     <div class="pos-card p-3 rounded-xl flex flex-wrap justify-between items-center gap-2">
       <div>
         <h2 class="font-black text-sm text-brand-accent">🌐 Consola Remota (Super-Admin)</h2>
-        <p class="text-[10px] text-slate-400">Administra locales, claves de activación (máx. dispositivos) y catálogos en vivo</p>
+        <p class="text-[10px] text-slate-400">Gestión integral por local sin consumir tokens de dispositivos</p>
       </div>
       <div class="flex gap-1.5">
         <button type="button" onclick="nuevoLocalSuperAdmin()" class="px-2.5 py-2 bg-slate-800 border border-slate-600 text-slate-100 rounded-xl text-xs font-bold active:scale-95">+ Nuevo Local</button>
@@ -642,6 +648,15 @@
       <label for="sa-select-tenant" class="text-[10px] uppercase font-bold text-slate-400 block">Seleccionar Local</label>
       <select id="sa-select-tenant" onchange="alSeleccionarTenantSuperAdmin()" class="w-full pos-input rounded-lg p-2 text-xs font-bold"></select>
     </div>
+
+    <!-- Super-Admin 3-subtab workspace switcher -->
+    <div class="grid grid-cols-3 gap-1.5 shrink-0">
+      <button type="button" onclick="cambiarSubtabSuperAdmin('config')" id="btn-sa-sub-config" class="py-2 px-1.5 text-[11px] font-black rounded-lg bg-brand-accent text-slate-950 transition truncate">⚙️ Config y Llaves</button>
+      <button type="button" onclick="cambiarSubtabSuperAdmin('cierre')" id="btn-sa-sub-cierre" class="py-2 px-1.5 text-[11px] font-bold rounded-lg bg-slate-800 text-slate-300 transition truncate">🧾 Cierre Hoy</button>
+      <button type="button" onclick="cambiarSubtabSuperAdmin('contaduria')" id="btn-sa-sub-contaduria" class="py-2 px-1.5 text-[11px] font-bold rounded-lg bg-slate-800 text-slate-300 transition truncate">📊 Contaduría</button>
+    </div>
+
+    <div id="sa-panel-config" class="space-y-3">
 
     <!-- Stall profile & device limits -->
     <div class="pos-card p-3 rounded-xl space-y-2.5">
@@ -739,6 +754,78 @@
     <button type="button" onclick="guardarTenantSuperAdmin()" id="btn-sa-save" class="w-full py-3 bg-emerald-500 text-slate-950 font-black rounded-xl text-sm shadow-lg active:scale-95 transition">
       💾 Publicar Configuración Remota al Local
     </button>
+    </div>
+
+    <!-- Remote per-tenant daily closeout & live Salidas manager -->
+    <div id="sa-panel-cierre" class="hidden space-y-3">
+      <div class="pos-card p-3 rounded-xl flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-1 min-w-0">
+          <input type="date" id="sa-cierre-fecha" onchange="cargarCierreRemotoSuperAdmin()" class="pos-input rounded-lg px-2 py-1.5 text-xs font-mono font-bold min-w-0">
+          <button type="button" onclick="cargarCierreRemotoSuperAdmin()" id="btn-sa-cierre-refresh" class="px-2.5 py-1.5 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">🔄 Consultar</button>
+        </div>
+        <button type="button" onclick="abrirModalEditarOrdenSuperAdmin(null)" class="px-3 py-1.5 bg-emerald-500 text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+ Pedido</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="bg-brand-card p-2.5 rounded-xl border border-slate-700">
+          <span class="text-[10px] uppercase text-slate-400 font-bold block">Venta Cobrada</span>
+          <span id="sa-metric-venta" class="text-lg font-black text-emerald-400">$0.00</span>
+        </div>
+        <div class="bg-brand-card p-2.5 rounded-xl border border-slate-700">
+          <span class="text-[10px] uppercase text-slate-400 font-bold block">Por Cobrar (Mesas)</span>
+          <span id="sa-metric-por-cobrar" class="text-lg font-black text-amber-400">$0.00</span>
+        </div>
+        <div class="bg-brand-card p-2.5 rounded-xl border border-slate-700">
+          <span class="text-[10px] uppercase text-slate-400 font-bold block">Cuentas Cerradas</span>
+          <span id="sa-metric-cuentas" class="text-lg font-black text-white">0</span>
+        </div>
+        <div class="bg-brand-card p-2.5 rounded-xl border border-slate-700">
+          <span class="text-[10px] uppercase text-slate-400 font-bold block">Personas Atendidas</span>
+          <span id="sa-metric-personas" class="text-lg font-black text-brand-accent">0</span>
+        </div>
+      </div>
+
+      <div id="sa-bloque-mesas-abiertas" class="pos-card p-3 rounded-xl space-y-2 hidden">
+        <span class="text-[11px] font-black uppercase text-amber-300 block">🪑 Mesas Ocupadas Ahora</span>
+        <div id="sa-mesas-abiertas-lista" class="space-y-1.5"></div>
+      </div>
+
+      <div class="pos-card p-3 rounded-xl space-y-2">
+        <div class="flex justify-between items-center gap-2">
+          <span class="text-[11px] font-black uppercase text-brand-accent">💸 Gastos del Día (Remoto)</span>
+          <span id="sa-total-gastos-dia" class="text-xs font-black text-red-400 shrink-0">$0.00</span>
+        </div>
+        <div class="flex gap-1.5">
+          <input type="text" id="sa-gasto-concepto" placeholder="Concepto (ej. Hielo, gas, tortillas)" class="flex-1 min-w-0 pos-input rounded-lg px-2.5 py-2 text-xs">
+          <input type="number" step="0.01" inputmode="decimal" id="sa-gasto-monto" placeholder="$" class="w-20 sm:w-24 min-w-0 pos-input rounded-lg px-2 py-2 text-xs font-bold text-right">
+          <button type="button" id="btn-sa-agregar-gasto" onclick="agregarGastoRemotoSuperAdmin()" class="px-3.5 py-2 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0 active:scale-95">+</button>
+        </div>
+        <div id="sa-lista-gastos-dia" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+      </div>
+
+      <div class="space-y-1.5">
+        <span class="text-[10px] text-slate-400 uppercase font-bold px-1 block">Registros de Cierre • Toca para ver o ✏️ para sobreescribir</span>
+        <div class="bg-brand-card rounded-xl border border-slate-700 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/60 text-slate-400 font-bold border-b border-slate-700">
+              <tr>
+                <th class="px-2 py-2 whitespace-nowrap">Hora</th>
+                <th class="px-2 py-2 whitespace-nowrap">Ubicación</th>
+                <th class="px-2 py-2">Detalle</th>
+                <th class="px-2 py-2 text-right whitespace-nowrap">Total</th>
+                <th class="px-2 py-2 text-center whitespace-nowrap">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="sa-tabla-corte-body" class="divide-y divide-slate-800 text-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Remote per-tenant Accounting & Analytics mount point -->
+    <div id="sa-panel-contaduria" class="hidden space-y-3">
+      <div id="sa-contaduria-slot"></div>
+    </div>
   </main>
 
   <!-- Modal: weighable carnitas by kilogram calculator -->
@@ -982,7 +1069,9 @@
       </div>
 
       <div>
-        <label for="input-admin-password" class="text-xs text-slate-300 font-bold block mb-1">Contraseña de Administrador:</label>
+        <label for="input-admin-sync-url" class="text-[10px] uppercase text-slate-400 font-bold block mb-1">URL del Servidor Cloudflare</label>
+        <input type="url" id="input-admin-sync-url" placeholder="https://tu-worker.workers.dev" class="w-full min-w-0 pos-input rounded-xl p-2 text-xs font-mono mb-2.5">
+        <label for="input-admin-password" class="text-xs text-slate-300 font-bold block mb-1">Contraseña de Administrador / Super-Admin:</label>
         <input type="password" id="input-admin-password" onkeydown="if(event.key==='Enter') validarAccesoAdmin()" placeholder="Ingresa tu contraseña" class="w-full min-w-0 pos-input rounded-xl p-2.5 text-sm font-bold">
         <p id="admin-login-error" class="hidden text-[11px] text-red-400 font-bold mt-1.5"></p>
       </div>
@@ -994,6 +1083,65 @@
         <button onclick="validarAccesoAdmin()" id="btn-admin-submit" class="flex-1 py-2.5 bg-brand-accent text-slate-950 font-black rounded-xl text-xs shadow active:scale-95 transition">
           Ingresar
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Super-Admin Remote Order Create / Override -->
+  <div id="modal-sa-editar-orden" class="fixed inset-0 bg-black/85 hidden items-center justify-center p-4 z-[80]" onclick="cerrarModalEditarOrdenSuperAdmin()">
+    <div class="bg-brand-card border border-slate-600 rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-4 space-y-3 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <div>
+          <h3 id="sa-ord-modal-titulo" class="font-black text-base text-brand-accent">✏️ Editar Pedido Remoto</h3>
+          <p id="sa-ord-modal-id" class="text-[10px] text-slate-400 font-mono">Nuevo pedido</p>
+        </div>
+        <button type="button" onclick="cerrarModalEditarOrdenSuperAdmin()" class="text-slate-400 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="col-span-1">
+          <label for="sa-ord-mesa" class="text-[9px] uppercase text-slate-400 block mb-0.5">Ubicación</label>
+          <input type="text" id="sa-ord-mesa" placeholder="Mesa 1" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-bold">
+        </div>
+        <div>
+          <label for="sa-ord-comensales" class="text-[9px] uppercase text-slate-400 block mb-0.5">Personas</label>
+          <input type="number" min="1" step="1" id="sa-ord-comensales" value="1" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-bold text-center">
+        </div>
+        <div>
+          <label for="sa-ord-hora" class="text-[9px] uppercase text-slate-400 block mb-0.5">Hora Cierre</label>
+          <input type="text" id="sa-ord-hora" placeholder="14:30" class="w-full min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-mono text-center">
+        </div>
+      </div>
+
+      <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-2.5 space-y-2">
+        <span class="text-[10px] uppercase font-bold text-brand-accent block">Productos del Pedido</span>
+        <div class="flex gap-1.5">
+          <select id="sa-ord-cat-select" class="flex-1 min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-bold"></select>
+          <input type="number" min="1" step="1" id="sa-ord-cat-qty" value="1" class="w-14 min-w-0 pos-input rounded-lg px-1.5 py-1.5 text-xs font-bold text-center">
+          <button type="button" onclick="agregarProductoCatalogoOrdenSA()" class="px-2.5 py-1.5 bg-brand-accent text-slate-950 font-black rounded-lg text-xs shrink-0">+ Item</button>
+        </div>
+        <div class="flex gap-1.5">
+          <input type="text" id="sa-ord-custom-nombre" placeholder="Concepto manual" class="flex-1 min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs">
+          <input type="number" step="0.01" id="sa-ord-custom-precio" placeholder="$" class="w-20 min-w-0 pos-input rounded-lg px-2 py-1.5 text-xs font-bold text-right">
+          <button type="button" onclick="agregarProductoCustomOrdenSA()" class="px-2.5 py-1.5 bg-slate-700 text-white font-bold rounded-lg text-xs shrink-0">+</button>
+        </div>
+        <div id="sa-ord-productos-lista" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="sa-ord-total" class="text-[9px] uppercase text-slate-400 block mb-0.5">Total Cobrado ($)</label>
+          <input type="number" step="0.01" id="sa-ord-total" class="w-full min-w-0 pos-input rounded-lg px-2.5 py-2 text-sm font-black text-right !text-emerald-400">
+        </div>
+        <div>
+          <label for="sa-ord-recibido" class="text-[9px] uppercase text-slate-400 block mb-0.5">Efectivo Recibido ($)</label>
+          <input type="number" step="0.01" id="sa-ord-recibido" class="w-full min-w-0 pos-input rounded-lg px-2.5 py-2 text-sm font-bold text-right">
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="cerrarModalEditarOrdenSuperAdmin()" class="flex-1 py-2.5 bg-slate-800 text-slate-300 font-bold rounded-xl text-xs border border-slate-700">Cancelar</button>
+        <button type="button" onclick="guardarOrdenRemotaSuperAdmin()" id="btn-sa-ord-save" class="flex-1 py-2.5 bg-emerald-500 text-slate-950 font-black rounded-xl text-xs shadow active:scale-95">💾 Guardar en Base</button>
       </div>
     </div>
   </div>
@@ -1135,6 +1283,9 @@
     }
 
     function obtenerDiasOpSemana() {
+      if (typeof esContaduriaRemota === "function" && esContaduriaRemota()) {
+        return Math.min(7, Math.max(1, Number(saTenantDraft?.config?.dias_operativos_semana) || 6));
+      }
       return Math.min(7, Math.max(1, Number(tenantState?.config?.dias_operativos_semana) || 6));
     }
 
@@ -1557,6 +1708,7 @@
 
       // Continuous lifecycle hooks so mobile backgrounding or offline recovery never drops batches
       window.addEventListener("online", () => {
+        if (esSuperAdminActivo()) return;
         sincronizarConfigRemota();
         sincronizarMesasDesdeServidor();
         sincronizarCierreDesdeServidor();
@@ -1567,6 +1719,7 @@
         actualizarPillSyncCorte();
       });
       document.addEventListener("visibilitychange", () => {
+        if (esSuperAdminActivo()) return;
         if (document.visibilityState === "hidden") {
           ejecutarSyncSilencioso("background", { keepalive: true });
         } else {
@@ -1577,7 +1730,9 @@
         }
       });
       window.addEventListener("pagehide", () => {
-        ejecutarSyncSilencioso("pagehide", { keepalive: true });
+        if (!esSuperAdminActivo()) {
+          ejecutarSyncSilencioso("pagehide", { keepalive: true });
+        }
       });
 
       setInterval(async () => {
@@ -1586,7 +1741,9 @@
           renderizarTodo();
           if (!document.getElementById("vista-corte").classList.contains("hidden")) cargarCorteDelDia();
         }
-        await ejecutarSyncSilencioso("interval");
+        if (!esSuperAdminActivo()) {
+          await ejecutarSyncSilencioso("interval");
+        }
       }, 60000);
 
       await hidratarMesasDesdeUbicaciones();
@@ -1596,7 +1753,9 @@
       iniciarSyncMesasTiempoReal();
       iniciarSyncCierreTiempoReal();
 
-      if (obtenerSyncUrl() && !obtenerDeviceToken()) {
+      if (esSuperAdminActivo()) {
+        cambiarVista("superadmin");
+      } else if (obtenerSyncUrl() && !obtenerDeviceToken()) {
         abrirModalActivacion("Activa este dispositivo con tu clave de producto para conectar al servidor.");
       } else {
         await sincronizarConfigRemota();
@@ -1801,6 +1960,7 @@
       if (syncMesasTimer) clearInterval(syncMesasTimer);
       actualizarPillSyncMesas();
       syncMesasTimer = setInterval(() => {
+        if (esSuperAdminActivo()) return;
         const enComanda = !document.getElementById("vista-comanda").classList.contains("hidden");
         if (enComanda && !document.hidden && navigator.onLine !== false && estaDispositivoActivado()) {
           sincronizarMesasDesdeServidor();
@@ -2052,13 +2212,35 @@
               sync_status: syncedFlag,
               ghost_sent: syncedFlag,
               es_remoto: esRemoto,
+              server_updated_at: so.updated_at || null,
               origin_device_id: so.origin_device_id || so.device_metadata?.device_id || null,
               origin_device_alias: so.origin_device_alias || so.device_metadata?.device_alias || "Terminal"
             });
             huboCambios = true;
-          } else if (syncedFlag === 1 && local.sync_status !== 1) {
-            await db.ordenes.update(so.orden_id, { sync_status: 1, ghost_sent: 1 });
+          } else if (so.updated_at && local.server_updated_at && so.updated_at !== local.server_updated_at) {
+            await db.ordenes.put({
+              ...so,
+              sync_status: syncedFlag,
+              ghost_sent: syncedFlag,
+              es_remoto: esRemoto,
+              server_updated_at: so.updated_at,
+              origin_device_id: so.origin_device_id || so.device_metadata?.device_id || null,
+              origin_device_alias: so.origin_device_alias || so.device_metadata?.device_alias || "Terminal"
+            });
             huboCambios = true;
+          } else {
+            const patch = {};
+            if (syncedFlag === 1 && local.sync_status !== 1) {
+              patch.sync_status = 1;
+              patch.ghost_sent = 1;
+              huboCambios = true;
+            }
+            if (!local.server_updated_at && so.updated_at) {
+              patch.server_updated_at = so.updated_at;
+            }
+            if (Object.keys(patch).length > 0) {
+              await db.ordenes.update(so.orden_id, patch);
+            }
           }
         }
 
@@ -2131,6 +2313,7 @@
       if (syncCierreTimer) clearInterval(syncCierreTimer);
       actualizarPillSyncCorte();
       syncCierreTimer = setInterval(() => {
+        if (esSuperAdminActivo()) return;
         const enCorte = !document.getElementById("vista-corte").classList.contains("hidden");
         if (enCorte && !document.hidden && navigator.onLine !== false && estaDispositivoActivado()) {
           sincronizarCierreDesdeServidor();
@@ -2853,37 +3036,49 @@
     }
 
     // Daily closeout table, cancellations, and Cloudflare JSON batch sync
-    async function mostrarDetalleOrden(ordenId) {
-      const o = await db.ordenes.get(ordenId);
+    function mostrarDetalleOrdenObjeto(o) {
       if (!o) return;
-
+      const enBase = o.sync_status === 1 || Number(o.databricks_synced) === 1;
       const badge = document.getElementById("detalle-modal-estado");
-      badge.innerText = o.sync_status === 1 ? "En Base" : "Local";
-      badge.className = `px-2 py-0.5 text-[10px] font-bold rounded ${o.sync_status === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`;
+      badge.innerText = o.edited_by_superadmin ? "Editada Remoto" : (enBase ? "En Base" : "Local");
+      badge.className = `px-2 py-0.5 text-[10px] font-bold rounded ${enBase ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`;
 
-      document.getElementById("detalle-modal-mesa").innerText = o.mesa;
-      document.getElementById("detalle-modal-id").innerText = o.orden_id;
+      document.getElementById("detalle-modal-mesa").innerText = o.mesa || "Mesa";
+      document.getElementById("detalle-modal-id").innerText = o.orden_id || "----";
       document.getElementById("detalle-modal-horario").innerText = `${o.hora_apertura_cdmx || '--:--'} a ${o.hora_cierre_cdmx || '--:--'}`;
-      document.getElementById("detalle-modal-comensales").innerText = `${o.comensales} pers. • ${o.device_metadata?.device_alias || 'Terminal'}`;
+      document.getElementById("detalle-modal-comensales").innerText = `${o.comensales || 1} pers. • ${o.origin_device_alias || o.device_metadata?.device_alias || 'Terminal'}`;
 
       const lista = document.getElementById("detalle-modal-lista-productos");
       lista.innerHTML = "";
-      o.productos.forEach(p => {
-        lista.innerHTML += `
-          <div class="flex justify-between items-center bg-slate-900/90 p-2 rounded-lg border border-slate-800 text-xs">
-            <div>
-              <span class="font-bold text-white">${p.cantidad}x ${p.nombre}</span>
-              <span class="block text-[10px] text-slate-400">$${p.precio_unitario.toFixed(2)} c/u</span>
+      const prods = Array.isArray(o.productos) ? o.productos : [];
+      if (prods.length === 0) {
+        lista.innerHTML = `<p class="text-[11px] text-slate-500 italic">Pedido sin desglose de conceptos.</p>`;
+      } else {
+        prods.forEach(p => {
+          const unit = Number(p.precio_unitario) || 0;
+          const sub = Number(p.subtotal) || (Number(p.cantidad) || 1) * unit;
+          lista.innerHTML += `
+            <div class="flex justify-between items-center bg-slate-900/90 p-2 rounded-lg border border-slate-800 text-xs">
+              <div>
+                <span class="font-bold text-white">${p.cantidad || 1}x ${escaparHTML(p.nombre || 'Item')}</span>
+                <span class="block text-[10px] text-slate-400">$${unit.toFixed(2)} c/u</span>
+              </div>
+              <span class="font-black text-brand-accent">$${sub.toFixed(2)}</span>
             </div>
-            <span class="font-black text-brand-accent">$${p.subtotal.toFixed(2)}</span>
-          </div>
-        `;
-      });
+          `;
+        });
+      }
 
-      document.getElementById("detalle-modal-recibido").innerText = `$${(o.efectivo_recibido || o.total).toFixed(2)}`;
-      document.getElementById("detalle-modal-cambio").innerText = `$${(o.cambio_entregado || 0).toFixed(2)}`;
-      document.getElementById("detalle-modal-total").innerText = `$${o.total.toFixed(2)}`;
+      const tot = Number(o.total) || 0;
+      document.getElementById("detalle-modal-recibido").innerText = `$${(Number(o.efectivo_recibido) || tot).toFixed(2)}`;
+      document.getElementById("detalle-modal-cambio").innerText = `$${(Number(o.cambio_entregado) || 0).toFixed(2)}`;
+      document.getElementById("detalle-modal-total").innerText = `$${tot.toFixed(2)}`;
       document.getElementById("modal-detalle-orden").classList.replace("hidden", "flex");
+    }
+
+    async function mostrarDetalleOrden(ordenId) {
+      const o = await db.ordenes.get(ordenId);
+      mostrarDetalleOrdenObjeto(o);
     }
 
     function cerrarModalDetalleOrden() {
@@ -3470,6 +3665,10 @@
     }
 
     async function descargarAnaliticaServidor() {
+      if (esContaduriaRemota()) {
+        await cargarContaduriaRemotaSuperAdmin();
+        return;
+      }
       const syncUrl = obtenerSyncUrl();
       if (!syncUrl || !obtenerDeviceToken()) {
         abrirModalActivacion("Activa el dispositivo con tu clave de producto para consultar la analítica.");
@@ -4139,10 +4338,13 @@
     function actualizarEstadoAdminUI() {
       const activo = esModoAdminActivo();
       const esSuper = esSuperAdminActivo();
-      document.getElementById("btn-tab-contaduria").classList.toggle("hidden", !activo);
+      document.getElementById("btn-tab-comanda").classList.toggle("hidden", esSuper);
+      document.getElementById("btn-tab-corte").classList.toggle("hidden", esSuper);
+      document.getElementById("btn-tab-analitica").classList.toggle("hidden", esSuper);
+      document.getElementById("btn-tab-contaduria").classList.toggle("hidden", !activo || esSuper);
       document.getElementById("btn-tab-superadmin").classList.toggle("hidden", !esSuper);
       const lockBtn = document.getElementById("btn-admin-mode");
-      lockBtn.innerText = activo ? (esSuper ? "👑" : "🔓") : "🔒";
+      lockBtn.innerText = activo ? (esSuper ? "👑 Salir" : "🔓") : "🔒";
       lockBtn.className = activo
         ? "shrink-0 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-emerald-500/20 border border-emerald-500/60 text-emerald-300 transition"
         : "shrink-0 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 border border-slate-700 text-slate-300 transition";
@@ -4150,13 +4352,16 @@
 
     function alternarModoAdmin() {
       if (esModoAdminActivo()) {
-        if (confirm("¿Salir del Modo Administrador?")) cerrarSesionAdmin();
+        const msg = esSuperAdminActivo() ? "¿Salir de la Consola Remota (Super-Admin)?" : "¿Salir del Modo Administrador?";
+        if (confirm(msg)) cerrarSesionAdmin();
         return;
       }
       abrirModalAdmin();
     }
 
     function abrirModalAdmin() {
+      const urlInput = document.getElementById("input-admin-sync-url");
+      if (urlInput) urlInput.value = obtenerSyncUrl();
       document.getElementById("input-admin-password").value = "";
       const errEl = document.getElementById("admin-login-error");
       errEl.classList.add("hidden");
@@ -4170,20 +4375,24 @@
     }
 
     async function validarAccesoAdmin() {
+      const urlInput = document.getElementById("input-admin-sync-url")?.value.trim().replace(/\/$/, "");
+      const syncUrl = urlInput || obtenerSyncUrl();
       const password = document.getElementById("input-admin-password").value;
       const errEl = document.getElementById("admin-login-error");
-      const syncUrl = obtenerSyncUrl();
 
-      if (!syncUrl || !obtenerDeviceToken()) {
-        cerrarModalAdmin();
-        abrirModalActivacion("Activa primero el dispositivo con su clave de producto.");
-        return;
-      }
-      if (!password) {
-        errEl.innerText = "Ingresa la contraseña de administrador.";
+      if (!syncUrl) {
+        errEl.innerText = "Ingresa la URL del servidor Cloudflare.";
         errEl.classList.remove("hidden");
         return;
       }
+      if (!password) {
+        errEl.innerText = "Ingresa la contraseña de administrador o Super-Admin.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      localStorage.setItem("pos_sync_url", syncUrl);
+      localStorage.setItem("jarocho_sync_url", syncUrl);
 
       const btn = document.getElementById("btn-admin-submit");
       btn.innerText = "Verificando...";
@@ -4191,17 +4400,15 @@
       errEl.classList.add("hidden");
 
       try {
+        // Super-Admin authenticates directly via verify_admin without requiring a stall device token
         const res = await fetch(syncUrl, {
           method: "POST",
           headers: construirHeadersWorker({ "Content-Type": "application/json" }),
           body: JSON.stringify({ action: "verify_admin", password })
         });
-        if (res.status === 401 && !res.headers.get("Content-Type")?.includes("json")) {
-          throw new Error("Dispositivo no autorizado.");
-        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
-          throw new Error(data.error || "Contraseña incorrecta.");
+          throw new Error(data.error || "Contraseña incorrecta o dispositivo no activado.");
         }
 
         sessionStorage.setItem("jarocho_admin_unlocked", "1");
@@ -4227,15 +4434,85 @@
       sessionStorage.removeItem("jarocho_admin_unlocked");
       sessionStorage.removeItem("pos_admin_role");
       sessionStorage.removeItem("pos_super_admin_key");
+      montarContaduriaEn("local");
+      limpiarCachesAnaliticaYContaduria();
+      saCierreCache = { tenant_id: null, fecha: null, orders: [], expenses: [], tables: [] };
+      saGoldHasData = false;
       actualizarEstadoAdminUI();
-      if (!document.getElementById("vista-contaduria").classList.contains("hidden") || !document.getElementById("vista-superadmin").classList.contains("hidden")) {
-        irAMapaMesas();
+      irAMapaMesas();
+    }
+
+    // Super-Admin remote multi-tenant management console (zero device tokens consumed)
+    let saTenantsCache = [];
+    let saTenantDraft = null;
+    let saSubtabActiva = "config";
+    let saCierreCache = { tenant_id: null, fecha: null, orders: [], expenses: [], tables: [] };
+    let saGoldHasData = false;
+    let saOrdenEditDraft = null;
+
+    function esContaduriaRemota() {
+      return esSuperAdminActivo() && Boolean(saTenantDraft?.tenant_id);
+    }
+
+    function limpiarCachesAnaliticaYContaduria() {
+      Object.keys(chartInstances).forEach(k => {
+        if (chartInstances[k]) {
+          chartInstances[k].destroy();
+          delete chartInstances[k];
+        }
+      });
+      datosOroCache = null;
+      saGoldHasData = false;
+      estadoGastosFijos = { rentas: [], sueldos: [], suscripciones: [] };
+      estadoListaInsumos = { lista_id: null, fecha_lista: null, items: [] };
+    }
+
+    function montarContaduriaEn(destino) {
+      const root = document.getElementById("contaduria-workspace-root");
+      const vistaLocal = document.getElementById("vista-contaduria");
+      const slotSa = document.getElementById("sa-contaduria-slot");
+      const banner = document.getElementById("cont-remote-banner");
+      const bannerTxt = document.getElementById("cont-remote-banner-txt");
+      if (!root || !vistaLocal || !slotSa) return;
+
+      if (destino === "superadmin") {
+        if (root.parentElement !== slotSa) slotSa.appendChild(root);
+        if (banner) banner.classList.remove("hidden");
+        if (bannerTxt && saTenantDraft) {
+          bannerTxt.innerText = `🌐 Contaduría Remota: ${saTenantDraft.nombre || saTenantDraft.tenant_id} (${saTenantDraft.tenant_id})`;
+        }
+      } else {
+        if (root.parentElement !== vistaLocal) vistaLocal.appendChild(root);
+        if (banner) banner.classList.add("hidden");
       }
     }
 
-    // Super-Admin remote multi-tenant management console
-    let saTenantsCache = [];
-    let saTenantDraft = null;
+    function cambiarSubtabSuperAdmin(tab) {
+      if ((tab === "cierre" || tab === "contaduria") && !saTenantDraft?.tenant_id) {
+        alert("Selecciona o guarda primero un local para consultar su cierre o contaduría.");
+        return;
+      }
+      saSubtabActiva = tab;
+      ["config", "cierre", "contaduria"].forEach(t => {
+        const panel = document.getElementById(`sa-panel-${t}`);
+        const btn = document.getElementById(`btn-sa-sub-${t}`);
+        if (panel) panel.classList.toggle("hidden", t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? "py-2 px-1.5 text-[11px] font-black rounded-lg bg-brand-accent text-slate-950 transition truncate"
+            : "py-2 px-1.5 text-[11px] font-bold rounded-lg bg-slate-800 text-slate-300 transition truncate";
+        }
+      });
+
+      if (tab === "cierre") {
+        const fechaEl = document.getElementById("sa-cierre-fecha");
+        if (fechaEl && !fechaEl.value) fechaEl.value = fechaOperativaActiva;
+        cargarCierreRemotoSuperAdmin();
+      } else if (tab === "contaduria") {
+        montarContaduriaEn("superadmin");
+        cargarContaduriaRemotaSuperAdmin();
+      }
+    }
 
     async function llamarSuperAdminApi(payload) {
       const syncUrl = obtenerSyncUrl();
@@ -4295,6 +4572,19 @@
       if (!found) return;
       saTenantDraft = JSON.parse(JSON.stringify(found));
       renderizarEditorTenantSuperAdmin();
+
+      // Clear cross-tenant cached charts/accounting data when switching stalls
+      limpiarCachesAnaliticaYContaduria();
+      saCierreCache = { tenant_id: found.tenant_id, fecha: document.getElementById("sa-cierre-fecha")?.value || fechaOperativaActiva, orders: [], expenses: [], tables: [] };
+      const bannerTxt = document.getElementById("cont-remote-banner-txt");
+      if (bannerTxt) bannerTxt.innerText = `🌐 Contaduría Remota: ${found.nombre || found.tenant_id} (${found.tenant_id})`;
+
+      if (saSubtabActiva === "cierre") {
+        cargarCierreRemotoSuperAdmin();
+      } else if (saSubtabActiva === "contaduria") {
+        montarContaduriaEn("superadmin");
+        cargarContaduriaRemotaSuperAdmin();
+      }
     }
 
     function nuevoLocalSuperAdmin() {
@@ -4582,6 +4872,475 @@
       }
     }
 
+    // Remote per-tenant Cierre Hoy, order override/delete, Salidas, and Contaduría loaders
+    async function cargarCierreRemotoSuperAdmin() {
+      const tenantId = saTenantDraft?.tenant_id;
+      if (!tenantId) return;
+      const fechaEl = document.getElementById("sa-cierre-fecha");
+      const fecha = (fechaEl && fechaEl.value) ? fechaEl.value : fechaOperativaActiva;
+      if (fechaEl && !fechaEl.value) fechaEl.value = fecha;
+
+      const btn = document.getElementById("btn-sa-cierre-refresh");
+      if (btn) { btn.innerText = "⏳"; btn.disabled = true; }
+
+      try {
+        const res = await llamarSuperAdminApi({ action: "superadmin_get_cierre", tenant_id: tenantId, fecha });
+        saCierreCache = {
+          tenant_id: tenantId,
+          fecha: res.fecha || fecha,
+          orders: Array.isArray(res.orders) ? res.orders : [],
+          expenses: Array.isArray(res.expenses) ? res.expenses : [],
+          tables: Array.isArray(res.tables) ? res.tables : []
+        };
+        renderizarCierreRemotoSuperAdmin();
+      } catch (err) {
+        alert(`Error al cargar cierre remoto: ${err.message}`);
+      } finally {
+        if (btn) { btn.innerText = "🔄 Consultar"; btn.disabled = false; }
+      }
+    }
+
+    function calcularTotalTableRemota(t) {
+      const items = t?.items && typeof t.items === "object" ? t.items : {};
+      return Object.values(items).reduce((acc, it) => acc + ((Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0)), 0);
+    }
+
+    function renderizarCierreRemotoSuperAdmin() {
+      const orders = saCierreCache.orders || [];
+      const expenses = saCierreCache.expenses || [];
+      const tables = saCierreCache.tables || [];
+
+      const ventaTotal = orders.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
+      const totalComensales = orders.reduce((acc, o) => acc + (Number(o.comensales) || 1), 0);
+      const mesasOcupadas = tables.filter(t => t.status === "ocupada" || calcularTotalTableRemota(t) > 0);
+      const porCobrar = mesasOcupadas.reduce((acc, t) => acc + calcularTotalTableRemota(t), 0);
+
+      document.getElementById("sa-metric-venta").innerText = `$${ventaTotal.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
+      document.getElementById("sa-metric-por-cobrar").innerText = `$${porCobrar.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
+      document.getElementById("sa-metric-cuentas").innerText = `${orders.length}`;
+      document.getElementById("sa-metric-personas").innerText = `${totalComensales}`;
+
+      // Open tables strip
+      const blkMesas = document.getElementById("sa-bloque-mesas-abiertas");
+      const listaMesas = document.getElementById("sa-mesas-abiertas-lista");
+      blkMesas.classList.toggle("hidden", mesasOcupadas.length === 0);
+      listaMesas.innerHTML = mesasOcupadas.map(t => {
+        const sub = calcularTotalTableRemota(t);
+        return `
+          <div class="flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-700/70 text-xs gap-2">
+            <div class="min-w-0">
+              <span class="font-bold text-white">${escaparHTML(t.mesa_id)}</span>
+              <span class="text-[10px] text-slate-400 ml-1">👥 ${t.comensales || 1} • 📱 ${escaparHTML(t.updated_by_alias || 'Terminal')}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-black text-amber-300">$${sub.toFixed(2)}</span>
+              <button type="button" onclick="liberarMesaRemotaSuperAdmin('${escaparHTML(t.mesa_id)}')" class="px-2 py-1 bg-slate-800 border border-slate-600 text-slate-200 rounded text-[10px] font-bold active:scale-95">🧹 Liberar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Remote daily expenses
+      const totalExp = expenses.reduce((acc, g) => acc + (Number(g.monto) || 0), 0);
+      document.getElementById("sa-total-gastos-dia").innerText = `$${totalExp.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
+      const expEl = document.getElementById("sa-lista-gastos-dia");
+      if (expenses.length === 0) {
+        expEl.innerHTML = `<p class="text-[11px] text-slate-500 italic">Sin gastos del día registrados en esa fecha.</p>`;
+      } else {
+        const expOrd = expenses.slice().sort((a, b) => String(b.creado_en || "").localeCompare(String(a.creado_en || "")));
+        expEl.innerHTML = expOrd.map(g => `
+          <div class="flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800 text-xs gap-2">
+            <div class="min-w-0">
+              <span class="text-slate-200 font-semibold truncate block">${escaparHTML(g.concepto)}</span>
+              <span class="text-[9px] font-bold ${Number(g.databricks_synced) === 1 ? 'text-emerald-400' : 'text-amber-400'}">${Number(g.databricks_synced) === 1 ? 'En Base' : 'D1 Vivo'} • 📱 ${escaparHTML(g.origin_device_alias || 'Terminal')}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-black text-red-300">$${Number(g.monto).toLocaleString('es-MX', {minimumFractionDigits: 2})}</span>
+              <button type="button" onclick="eliminarGastoRemotoSuperAdmin('${escaparHTML(g.gasto_id)}')" class="px-1.5 py-1 bg-red-500/20 text-red-300 rounded text-[11px] active:scale-90">🗑️</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Remote closed orders table
+      const tbody = document.getElementById("sa-tabla-corte-body");
+      if (orders.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-500 italic">Sin cuentas cerradas en el servidor para esta fecha.</td></tr>`;
+      } else {
+        const ordenesOrd = orders.slice().sort((a, b) => String(b.fecha_cierre || b.orden_id || "").localeCompare(String(a.fecha_cierre || a.orden_id || "")));
+        tbody.innerHTML = "";
+        ordenesOrd.forEach(o => {
+          const hora = o.hora_cierre_cdmx || (o.fecha_cierre ? o.fecha_cierre.slice(11, 16) : "--:--");
+          const resumen = Array.isArray(o.productos) && o.productos.length > 0
+            ? o.productos.map(p => `${p.cantidad}x ${p.nombre}`).join(", ")
+            : "(Ajuste manual)";
+          const alias = o.origin_device_alias || o.device_metadata?.device_alias || "Terminal";
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-slate-800/60 cursor-pointer transition";
+          tr.onclick = () => mostrarDetalleOrdenRemotaSuperAdmin(o.orden_id);
+          tr.innerHTML = `
+            <td class="px-2 py-2 font-mono text-white whitespace-nowrap">${escaparHTML(hora)}</td>
+            <td class="px-2 py-2 font-semibold whitespace-nowrap">${escaparHTML(o.mesa || 'Mesa')} <span class="text-[10px] text-slate-400 block">${o.comensales || 1} pers. • 📱 ${escaparHTML(alias)}</span></td>
+            <td class="px-2 py-2 text-slate-300 max-w-[110px] sm:max-w-[180px] truncate">${escaparHTML(resumen)}</td>
+            <td class="px-2 py-2 font-bold text-right text-emerald-400 whitespace-nowrap">$${(Number(o.total) || 0).toFixed(2)}</td>
+            <td class="px-2 py-2 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+              <div class="inline-flex gap-1">
+                <button type="button" onclick="abrirModalEditarOrdenSuperAdmin('${escaparHTML(o.orden_id)}')" class="px-2 py-1 bg-slate-800 text-amber-300 border border-slate-600 rounded text-xs active:scale-90">✏️</button>
+                <button type="button" onclick="eliminarOrdenRemotaSuperAdmin('${escaparHTML(o.orden_id)}')" class="px-2 py-1 bg-red-500/20 text-red-300 rounded text-xs active:scale-90">🗑️</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    function mostrarDetalleOrdenRemotaSuperAdmin(ordenId) {
+      const o = (saCierreCache.orders || []).find(x => x.orden_id === ordenId);
+      mostrarDetalleOrdenObjeto(o);
+    }
+
+    async function liberarMesaRemotaSuperAdmin(mesaId) {
+      const tenantId = saTenantDraft?.tenant_id;
+      if (!tenantId || !confirm(`¿Liberar remotamente ${mesaId} en ${saTenantDraft.nombre}?`)) return;
+      try {
+        await llamarSuperAdminApi({ action: "superadmin_clear_table", tenant_id: tenantId, mesa_id: mesaId });
+        await cargarCierreRemotoSuperAdmin();
+      } catch (err) {
+        alert(`Error al liberar mesa: ${err.message}`);
+      }
+    }
+
+    async function agregarGastoRemotoSuperAdmin() {
+      const tenantId = saTenantDraft?.tenant_id;
+      if (!tenantId) return;
+      const conceptoEl = document.getElementById("sa-gasto-concepto");
+      const montoEl = document.getElementById("sa-gasto-monto");
+      const btnEl = document.getElementById("btn-sa-agregar-gasto");
+      const concepto = conceptoEl.value.trim();
+      const monto = parseFloat(montoEl.value);
+      const fecha = document.getElementById("sa-cierre-fecha")?.value || fechaOperativaActiva;
+
+      if (!concepto || Number.isNaN(monto) || monto <= 0) {
+        alert("Ingresa un concepto y monto válido.");
+        return;
+      }
+
+      btnEl.disabled = true;
+      btnEl.innerText = "⏳";
+      try {
+        const syncUrl = obtenerSyncUrl();
+        const saKey = sessionStorage.getItem("pos_super_admin_key") || "";
+        const enviarGasto = async (allowDup) => {
+          const r = await fetch(syncUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Super-Admin-Key": saKey },
+            body: JSON.stringify({
+              action: "superadmin_upsert_expense",
+              tenant_id: tenantId,
+              allow_duplicate: allowDup,
+              expense: { fecha_operativa: fecha, concepto, monto }
+            })
+          });
+          const d = await r.json().catch(() => ({}));
+          return { status: r.status, ok: r.ok, data: d };
+        };
+
+        let resp = await enviarGasto(false);
+        if (resp.status === 409 && resp.data?.duplicate_warning) {
+          if (!confirm(`⚠️ ${resp.data.error}\n\n¿Registrar esta salida de todas formas?`)) {
+            await cargarCierreRemotoSuperAdmin();
+            return;
+          }
+          resp = await enviarGasto(true);
+        }
+        if (!resp.ok || !resp.data?.ok) {
+          throw new Error(resp.data?.error || `HTTP ${resp.status}`);
+        }
+        conceptoEl.value = "";
+        montoEl.value = "";
+        await cargarCierreRemotoSuperAdmin();
+      } catch (err) {
+        alert(`Error al guardar salida remota: ${err.message}`);
+      } finally {
+        btnEl.disabled = false;
+        btnEl.innerText = "+";
+      }
+    }
+
+    async function eliminarGastoRemotoSuperAdmin(gastoId) {
+      const tenantId = saTenantDraft?.tenant_id;
+      const g = (saCierreCache.expenses || []).find(x => x.gasto_id === gastoId);
+      if (!tenantId || !confirm(`¿Eliminar remotamente el gasto "${g?.concepto || gastoId}" ($${Number(g?.monto || 0).toFixed(2)})?`)) return;
+      try {
+        await llamarSuperAdminApi({
+          action: "superadmin_delete_expense",
+          tenant_id: tenantId,
+          gasto_id: gastoId,
+          fecha_operativa: g?.fecha_operativa || document.getElementById("sa-cierre-fecha")?.value || fechaOperativaActiva
+        });
+        await cargarCierreRemotoSuperAdmin();
+        if (saSubtabActiva === "contaduria") {
+          await renderizarListaGastosDiaSalidas();
+          await actualizarResumenContaduria();
+        }
+      } catch (err) {
+        alert(`Error al eliminar gasto: ${err.message}`);
+      }
+    }
+
+    async function eliminarOrdenRemotaSuperAdmin(ordenId) {
+      const tenantId = saTenantDraft?.tenant_id;
+      const o = (saCierreCache.orders || []).find(x => x.orden_id === ordenId);
+      if (!tenantId || !confirm(`¿Cancelar/eliminar remotamente la orden de ${o?.mesa || ''} ($${Number(o?.total || 0).toFixed(2)})? Se enviará la baja a Databricks y se quitará de los teléfonos.`)) return;
+      try {
+        await llamarSuperAdminApi({
+          action: "superadmin_delete_order",
+          tenant_id: tenantId,
+          orden_id: ordenId,
+          fecha_operativa: o?.fecha_operativa || document.getElementById("sa-cierre-fecha")?.value || fechaOperativaActiva,
+          mesa: o?.mesa || "Remoto",
+          monto_cancelado: Number(o?.total) || 0
+        });
+        await cargarCierreRemotoSuperAdmin();
+      } catch (err) {
+        alert(`Error al eliminar orden: ${err.message}`);
+      }
+    }
+
+    function abrirModalEditarOrdenSuperAdmin(ordenId) {
+      if (!saTenantDraft?.tenant_id) return;
+      const fecha = document.getElementById("sa-cierre-fecha")?.value || fechaOperativaActiva;
+      const existing = ordenId ? (saCierreCache.orders || []).find(x => x.orden_id === ordenId) : null;
+      const t = obtenerTiempoCDMX();
+
+      saOrdenEditDraft = existing
+        ? JSON.parse(JSON.stringify(existing))
+        : {
+            orden_id: null,
+            fecha_operativa: fecha,
+            mesa: saTenantDraft.config?.ubicaciones?.[0]?.id || "Mesa 1",
+            comensales: 1,
+            hora_apertura_cdmx: t.hora_corta,
+            hora_cierre_cdmx: t.hora_corta,
+            productos: [],
+            total: 0,
+            efectivo_recibido: 0
+          };
+      saOrdenEditDraft.productos = Array.isArray(saOrdenEditDraft.productos) ? saOrdenEditDraft.productos : [];
+
+      document.getElementById("sa-ord-modal-titulo").innerText = existing ? "✏️ Sobreescribir Pedido Remoto" : "➕ Crear Pedido Remoto";
+      document.getElementById("sa-ord-modal-id").innerText = existing ? existing.orden_id : `Nuevo • ${fecha}`;
+      document.getElementById("sa-ord-mesa").value = saOrdenEditDraft.mesa || "Mesa 1";
+      document.getElementById("sa-ord-comensales").value = saOrdenEditDraft.comensales || 1;
+      document.getElementById("sa-ord-hora").value = saOrdenEditDraft.hora_cierre_cdmx || t.hora_corta;
+      document.getElementById("sa-ord-total").value = Number(saOrdenEditDraft.total || 0).toFixed(2);
+      document.getElementById("sa-ord-recibido").value = Number(saOrdenEditDraft.efectivo_recibido || saOrdenEditDraft.total || 0).toFixed(2);
+
+      const selCat = document.getElementById("sa-ord-cat-select");
+      const cat = saTenantDraft.config?.catalogo || [];
+      selCat.innerHTML = cat.length === 0
+        ? `<option value="">Sin catálogo</option>`
+        : cat.map((p, idx) => `<option value="${idx}">${escaparHTML(p.icono || '🍽️')} ${escaparHTML(p.nombre)} ($${Number(p.precio).toFixed(2)})</option>`).join("");
+
+      renderizarProductosModalOrdenSA(false);
+      document.getElementById("modal-sa-editar-orden").classList.replace("hidden", "flex");
+    }
+
+    function cerrarModalEditarOrdenSuperAdmin() {
+      document.getElementById("modal-sa-editar-orden").classList.replace("flex", "hidden");
+      saOrdenEditDraft = null;
+    }
+
+    function renderizarProductosModalOrdenSA(recalcularTotal = true) {
+      if (!saOrdenEditDraft) return;
+      const lista = document.getElementById("sa-ord-productos-lista");
+      const prods = saOrdenEditDraft.productos || [];
+      if (prods.length === 0) {
+        lista.innerHTML = `<p class="text-[11px] text-slate-500 italic">Agrega productos o captura el Total cobrado directo abajo.</p>`;
+      } else {
+        lista.innerHTML = prods.map((p, idx) => {
+          const sub = (Number(p.cantidad) || 0) * (Number(p.precio_unitario) || 0);
+          p.subtotal = sub;
+          return `
+            <div class="flex justify-between items-center bg-slate-950/80 px-2.5 py-1.5 rounded-lg border border-slate-700/70 text-xs gap-2">
+              <div class="min-w-0">
+                <span class="font-bold text-white truncate block">${escaparHTML(p.nombre)}</span>
+                <span class="text-[10px] text-slate-400">$${Number(p.precio_unitario).toFixed(2)} c/u • $${sub.toFixed(2)}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="actualizarCantidadOrdenSA(${idx}, -1)" class="w-6 h-6 bg-slate-800 rounded font-black text-amber-300">-</button>
+                <span class="w-5 text-center font-bold text-white">${p.cantidad}</span>
+                <button type="button" onclick="actualizarCantidadOrdenSA(${idx}, 1)" class="w-6 h-6 bg-slate-800 rounded font-black text-amber-300">+</button>
+                <button type="button" onclick="eliminarProductoOrdenSA(${idx})" class="px-1.5 py-1 bg-red-500/20 text-red-300 rounded text-[10px] ml-1">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      if (recalcularTotal && prods.length > 0) {
+        const suma = prods.reduce((acc, p) => acc + ((Number(p.cantidad) || 0) * (Number(p.precio_unitario) || 0)), 0);
+        document.getElementById("sa-ord-total").value = suma.toFixed(2);
+        document.getElementById("sa-ord-recibido").value = suma.toFixed(2);
+      }
+    }
+
+    function actualizarCantidadOrdenSA(idx, delta) {
+      const p = saOrdenEditDraft?.productos?.[idx];
+      if (!p) return;
+      p.cantidad = (Number(p.cantidad) || 1) + delta;
+      if (p.cantidad <= 0) {
+        saOrdenEditDraft.productos.splice(idx, 1);
+      }
+      renderizarProductosModalOrdenSA(true);
+    }
+
+    function eliminarProductoOrdenSA(idx) {
+      if (!saOrdenEditDraft?.productos) return;
+      saOrdenEditDraft.productos.splice(idx, 1);
+      renderizarProductosModalOrdenSA(true);
+    }
+
+    function agregarProductoCatalogoOrdenSA() {
+      if (!saOrdenEditDraft) return;
+      const idx = parseInt(document.getElementById("sa-ord-cat-select").value, 10);
+      const qty = Math.max(1, parseInt(document.getElementById("sa-ord-cat-qty").value, 10) || 1);
+      const item = saTenantDraft?.config?.catalogo?.[idx];
+      if (!item) return;
+      const precio = Number(item.precio) || 0;
+      saOrdenEditDraft.productos.push({
+        nombre: item.nombre,
+        precio_unitario: precio,
+        cantidad: qty,
+        peso_kg_total: null,
+        subtotal: precio * qty,
+        producto_base: item.nombre,
+        especificacion_estado: "directo",
+        carnes: [],
+        sabor_refresco: null
+      });
+      renderizarProductosModalOrdenSA(true);
+    }
+
+    function agregarProductoCustomOrdenSA() {
+      if (!saOrdenEditDraft) return;
+      const nombreEl = document.getElementById("sa-ord-custom-nombre");
+      const precioEl = document.getElementById("sa-ord-custom-precio");
+      const nombre = nombreEl.value.trim();
+      const precio = parseFloat(precioEl.value);
+      if (!nombre || Number.isNaN(precio) || precio < 0) {
+        alert("Ingresa un concepto y precio válido.");
+        return;
+      }
+      saOrdenEditDraft.productos.push({
+        nombre,
+        precio_unitario: precio,
+        cantidad: 1,
+        peso_kg_total: null,
+        subtotal: precio,
+        producto_base: nombre,
+        especificacion_estado: "manual",
+        carnes: [],
+        sabor_refresco: null
+      });
+      nombreEl.value = "";
+      precioEl.value = "";
+      renderizarProductosModalOrdenSA(true);
+    }
+
+    async function guardarOrdenRemotaSuperAdmin() {
+      const tenantId = saTenantDraft?.tenant_id;
+      if (!tenantId || !saOrdenEditDraft) return;
+
+      const totalVal = parseFloat(document.getElementById("sa-ord-total").value);
+      if (Number.isNaN(totalVal) || totalVal < 0) {
+        alert("Ingresa un total válido.");
+        return;
+      }
+      const recVal = parseFloat(document.getElementById("sa-ord-recibido").value);
+      const recibido = Number.isNaN(recVal) ? totalVal : recVal;
+      const fechaOp = saOrdenEditDraft.fecha_operativa || document.getElementById("sa-cierre-fecha")?.value || fechaOperativaActiva;
+      const hora = document.getElementById("sa-ord-hora").value.trim() || obtenerTiempoCDMX().hora_corta;
+
+      const payloadOrder = {
+        ...saOrdenEditDraft,
+        fecha_operativa: fechaOp,
+        mesa: document.getElementById("sa-ord-mesa").value.trim() || "Mesa 1",
+        comensales: Math.max(1, parseInt(document.getElementById("sa-ord-comensales").value, 10) || 1),
+        hora_cierre_cdmx: hora,
+        hora_apertura_cdmx: saOrdenEditDraft.hora_apertura_cdmx || hora,
+        total: totalVal,
+        efectivo_recibido: recibido,
+        cambio_entregado: Math.max(0, recibido - totalVal),
+        productos: saOrdenEditDraft.productos || []
+      };
+
+      const btn = document.getElementById("btn-sa-ord-save");
+      btn.disabled = true;
+      btn.innerText = "⏳ Guardando...";
+      try {
+        await llamarSuperAdminApi({
+          action: "superadmin_upsert_order",
+          tenant_id: tenantId,
+          order: payloadOrder
+        });
+        cerrarModalEditarOrdenSuperAdmin();
+        await cargarCierreRemotoSuperAdmin();
+        alert("Pedido guardado/sobreescrito en D1 y enviado a Databricks.");
+      } catch (err) {
+        alert(`Error al guardar pedido: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "💾 Guardar en Base";
+      }
+    }
+
+    async function cargarContaduriaRemotaSuperAdmin() {
+      const tenantId = saTenantDraft?.tenant_id;
+      if (!tenantId) return;
+
+      const btnCont = document.getElementById("btn-cont-sync");
+      if (btnCont) { btnCont.innerText = "⏳ Consultando..."; btnCont.disabled = true; }
+
+      try {
+        limpiarCachesAnaliticaYContaduria();
+        const [dashRes, cierreRes] = await Promise.all([
+          llamarSuperAdminApi({ action: "superadmin_get_dashboard", tenant_id: tenantId }),
+          llamarSuperAdminApi({ action: "superadmin_get_cierre", tenant_id: tenantId, fecha: fechaOperativaActiva })
+        ]);
+
+        saCierreCache = {
+          tenant_id: tenantId,
+          fecha: cierreRes.fecha || fechaOperativaActiva,
+          orders: Array.isArray(cierreRes.orders) ? cierreRes.orders : [],
+          expenses: Array.isArray(cierreRes.expenses) ? cierreRes.expenses : [],
+          tables: Array.isArray(cierreRes.tables) ? cierreRes.tables : []
+        };
+
+        saGoldHasData = Boolean(dashRes.has_gold && dashRes.data);
+        if (saGoldHasData) {
+          datosOroCache = dashRes.data;
+          hidratarContaduriaDesdeServidor(dashRes.data);
+        } else {
+          datosOroCache = null;
+        }
+        await renderizarContaduria();
+      } catch (err) {
+        alert(`No se pudo cargar la contaduría remota: ${err.message}`);
+      } finally {
+        if (btnCont) { btnCont.innerText = "🔄 Actualizar"; btnCont.disabled = false; }
+      }
+    }
+
+    async function obtenerOrdenesHoyContaduria() {
+      if (esContaduriaRemota()) {
+        if (saCierreCache.tenant_id !== saTenantDraft.tenant_id) return [];
+        return saCierreCache.orders || [];
+      }
+      return await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).toArray();
+    }
+
     function cambiarSeccionContaduria(seccion) {
       document.getElementById("panel-cont-entradas").classList.toggle("hidden", seccion !== "entradas");
       document.getElementById("panel-cont-salidas").classList.toggle("hidden", seccion !== "salidas");
@@ -4646,16 +5405,23 @@
     }
 
     async function renderizarEntradasContaduria() {
-      const ordenesHoy = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).toArray();
-      const ventaHoyLocal = ordenesHoy.reduce((acc, o) => acc + o.total, 0);
-      document.getElementById("cont-badge-local-hoy").innerText = `Hoy local: $${ventaHoyLocal.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
+      const ordenesHoy = await obtenerOrdenesHoyContaduria();
+      const ventaHoyLocal = ordenesHoy.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
+      const etiquetaHoy = esContaduriaRemota() ? "Hoy en vivo" : "Hoy local";
+      document.getElementById("cont-badge-local-hoy").innerText = `${etiquetaHoy}: $${ventaHoyLocal.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
 
       const placeholder = document.getElementById("cont-placeholder-entradas");
+      const placeholderSub = document.getElementById("cont-placeholder-entradas-sub");
       const contenido = document.getElementById("cont-contenido-entradas");
 
       if (!datosOroCache) {
         placeholder.classList.remove("hidden");
         contenido.classList.add("hidden");
+        if (placeholderSub) {
+          placeholderSub.innerText = esContaduriaRemota()
+            ? "Este local aún no tiene analítica Gold generada en Databricks. Los datos en vivo de hoy y las Salidas ya están disponibles."
+            : "Presiona \"Actualizar\" para cargar las gráficas y calcular los activos del periodo.";
+        }
         return;
       }
 
@@ -4682,9 +5448,9 @@
       const tipo = document.getElementById("cont-select-tipo-periodo").value;
       const clave = document.getElementById("cont-select-clave-periodo").value;
       if (clave === obtenerClaveHoyParaTipo(tipo)) {
-        const ordenesHoy = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).toArray();
-        const ventaLocal = ordenesHoy.reduce((acc, o) => acc + o.total, 0);
-        const personasLocal = ordenesHoy.reduce((acc, o) => acc + (o.comensales || 1), 0);
+        const ordenesHoy = await obtenerOrdenesHoyContaduria();
+        const ventaLocal = ordenesHoy.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
+        const personasLocal = ordenesHoy.reduce((acc, o) => acc + (Number(o.comensales) || 1), 0);
         const ticketLocal = ordenesHoy.length > 0 ? ventaLocal / ordenesHoy.length : 0;
         document.getElementById("cont-res-periodo-venta").innerText = `$${ventaLocal.toLocaleString('es-MX', {minimumFractionDigits: 2})}`;
         document.getElementById("cont-res-periodo-ordenes").innerText = ordenesHoy.length;
@@ -4729,6 +5495,47 @@
 
       try {
         await verificarCambioDeDiaAutomatico();
+
+        // Remote Super-Admin path writes directly to the selected tenant without touching local IndexedDB
+        if (origen === "salidas" && esContaduriaRemota()) {
+          const tenantId = saTenantDraft.tenant_id;
+          const syncUrl = obtenerSyncUrl();
+          const saKey = sessionStorage.getItem("pos_super_admin_key") || "";
+          const enviarRemoto = async (allowDup) => {
+            const r = await fetch(syncUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Super-Admin-Key": saKey },
+              body: JSON.stringify({
+                action: "superadmin_upsert_expense",
+                tenant_id: tenantId,
+                allow_duplicate: allowDup,
+                expense: { fecha_operativa: fechaOperativaActiva, concepto, monto }
+              })
+            });
+            const d = await r.json().catch(() => ({}));
+            return { status: r.status, ok: r.ok, data: d };
+          };
+
+          let resp = await enviarRemoto(false);
+          if (resp.status === 409 && resp.data?.duplicate_warning) {
+            if (!confirm(`⚠️ ${resp.data.error}\n\n¿Registrar esta salida de todas formas?`)) {
+              await cargarCierreRemotoSuperAdmin();
+              await renderizarListaGastosDiaSalidas();
+              return;
+            }
+            resp = await enviarRemoto(true);
+          }
+          if (!resp.ok || !resp.data?.ok) {
+            throw new Error(resp.data?.error || `HTTP ${resp.status}`);
+          }
+          conceptoEl.value = "";
+          montoEl.value = "";
+          await cargarCierreRemotoSuperAdmin();
+          await renderizarListaGastosDiaSalidas();
+          await actualizarResumenContaduria();
+          return;
+        }
+
         const deviceMeta = obtenerMetadataDispositivo();
         const t = obtenerTiempoCDMX();
         const conceptoNorm = normalizarConceptoGasto(concepto);
@@ -4801,6 +5608,10 @@
     }
 
     async function eliminarGastoDia(gastoId) {
+      if (esContaduriaRemota()) {
+        await eliminarGastoRemotoSuperAdmin(gastoId);
+        return;
+      }
       const reg = await db.gastos_dia_locales.get(gastoId);
       const fechaGasto = reg?.fecha_operativa || fechaOperativaActiva;
       if (reg) {
@@ -4885,7 +5696,8 @@
     }
 
     async function obtenerGastosDiaParaPeriodo(tipo, clave) {
-      const eliminados = new Set((await db.gastos_dia_eliminados_pendientes.toArray()).map(e => e.gasto_id));
+      const remota = esContaduriaRemota();
+      const eliminados = remota ? new Set() : new Set((await db.gastos_dia_eliminados_pendientes.toArray()).map(e => e.gasto_id));
       const mapa = new Map();
 
       (datosOroCache?.contaduria?.gastos_dia_detalle || []).forEach(g => {
@@ -4908,9 +5720,12 @@
         (tipo === "ANIO" && String(clave) === hoy.slice(0, 4));
 
       if (hoyCoincide) {
-        const locales = await db.gastos_dia_locales.where("fecha_operativa").equals(hoy).toArray();
-        locales.forEach(g => {
+        const fuentesHoy = remota
+          ? (saCierreCache.tenant_id === saTenantDraft.tenant_id ? (saCierreCache.expenses || []) : [])
+          : await db.gastos_dia_locales.where("fecha_operativa").equals(hoy).toArray();
+        fuentesHoy.forEach(g => {
           if (!eliminados.has(g.gasto_id)) {
+            const enBase = Number(g.sync_status) === 1 || Number(g.databricks_synced) === 1;
             mapa.set(g.gasto_id, {
               gasto_id: g.gasto_id,
               fecha_operativa: g.fecha_operativa,
@@ -4918,7 +5733,7 @@
               monto: Number(g.monto) || 0,
               creado_en: g.creado_en || "",
               origin_device_alias: g.origin_device_alias || null,
-              origen: g.sync_status === 1 ? "Base" : "Local"
+              origen: enBase ? "Base" : (remota ? "D1 Vivo" : "Local")
             });
           }
         });
@@ -5120,6 +5935,25 @@
       btn.disabled = true;
 
       try {
+        if (esContaduriaRemota()) {
+          const rSa = await llamarSuperAdminApi({
+            action: "superadmin_save_accounting",
+            tenant_id: saTenantDraft.tenant_id,
+            tipo_evento: "GASTOS_FIJOS",
+            fecha_operativa: fechaOperativaActiva,
+            gastos_fijos: estadoGastosFijos
+          });
+          if (datosOroCache?.contaduria) {
+            datosOroCache.contaduria.gastos_fijos_actuales = {
+              ...estadoGastosFijos,
+              actualizado_en: rSa.enviado_en || obtenerTiempoCDMX().iso_cdmx
+            };
+          }
+          await actualizarResumenContaduria();
+          alert(`Gastos Fijos publicados remotamente para '${saTenantDraft.nombre}'.`);
+          return;
+        }
+
         const payload = await construirPayloadContaduria("GASTOS_FIJOS", fechaOperativaActiva, {
           gastos_fijos: estadoGastosFijos
         });
@@ -5134,6 +5968,8 @@
         alert(r.encolado
           ? "Sin conexión: Gastos Fijos guardados en cola para enviarse automáticamente."
           : "Gastos Fijos guardados en el Servidor.");
+      } catch (err) {
+        alert(`Error al guardar Gastos Fijos: ${err.message}`);
       } finally {
         btn.innerText = "💾 Guardar Gastos Fijos";
         btn.disabled = false;
@@ -5220,17 +6056,30 @@
           estadoListaInsumos.lista_id = generarListaIdInsumos(fechaLista);
         }
 
-        const payload = await construirPayloadContaduria("INVERSION_INSUMOS", fechaLista, {
-          inversion_insumos: {
-            lista_id: estadoListaInsumos.lista_id,
-            fecha_lista: fechaLista,
-            items: estadoListaInsumos.items
-          }
-        });
-        const r = await despacharEventoContaduria(payload);
+        const invObj = {
+          lista_id: estadoListaInsumos.lista_id,
+          fecha_lista: fechaLista,
+          items: estadoListaInsumos.items
+        };
+
+        let r = { encolado: false };
+        if (esContaduriaRemota()) {
+          await llamarSuperAdminApi({
+            action: "superadmin_save_accounting",
+            tenant_id: saTenantDraft.tenant_id,
+            tipo_evento: "INVERSION_INSUMOS",
+            fecha_operativa: fechaLista,
+            inversion_insumos: invObj
+          });
+        } else {
+          const payload = await construirPayloadContaduria("INVERSION_INSUMOS", fechaLista, {
+            inversion_insumos: invObj
+          });
+          r = await despacharEventoContaduria(payload);
+        }
 
         if (datosOroCache?.contaduria) {
-          datosOroCache.contaduria.ultima_lista_insumos = payload.inversion_insumos;
+          datosOroCache.contaduria.ultima_lista_insumos = invObj;
           const hist = datosOroCache.contaduria.inversion_listas_historico || [];
           const idx = hist.findIndex(x => x.lista_id === estadoListaInsumos.lista_id);
           const totalLista = estadoListaInsumos.items.reduce((a, b) => a + b.monto, 0);
@@ -5249,9 +6098,13 @@
         }
 
         await actualizarResumenContaduria();
-        alert(r.encolado
-          ? "Sin conexión: Lista de insumos guardada en cola para enviarse automáticamente."
-          : "Lista semanal de insumos guardada en el Servidor.");
+        alert(esContaduriaRemota()
+          ? `Lista de insumos guardada remotamente para '${saTenantDraft.nombre}'.`
+          : (r.encolado
+            ? "Sin conexión: Lista de insumos guardada en cola para enviarse automáticamente."
+            : "Lista semanal de insumos guardada en el Servidor."));
+      } catch (err) {
+        alert(`Error al guardar insumos: ${err.message}`);
       } finally {
         btn.innerText = "💾 Guardar";
         btn.disabled = false;
@@ -5391,8 +6244,8 @@
 
       // 1. Entradas (Assets)
       const regPeriodo = obtenerRegistroPeriodo("cont-select-tipo-periodo", "cont-select-clave-periodo");
-      const ordenesHoy = await db.ordenes.where("fecha_operativa").equals(fechaOperativaActiva).toArray();
-      const ventaHoyLocal = ordenesHoy.reduce((acc, o) => acc + o.total, 0);
+      const ordenesHoy = await obtenerOrdenesHoyContaduria();
+      const ventaHoyLocal = ordenesHoy.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
 
       let entradas = 0;
       let detEntradas = `Periodo ${clave}`;
@@ -5401,7 +6254,9 @@
         detEntradas = `${regPeriodo.total_ordenes} cuentas (${clave})`;
       } else if (clave === obtenerClaveHoyParaTipo(tipo)) {
         entradas = ventaHoyLocal;
-        detEntradas = `${ordenesHoy.length} cuentas locales de hoy`;
+        detEntradas = esContaduriaRemota()
+          ? `${ordenesHoy.length} cuentas en vivo hoy`
+          : `${ordenesHoy.length} cuentas locales de hoy`;
       }
 
       // 2. Daily Variable Expenses + Weekly Supply Investment (Amortized on DIA, full on SEMANA/MES/ANIO)
@@ -5482,14 +6337,23 @@
         abrirModalAdmin();
         return;
       }
-      if (vista === "superadmin" && !superActivo) {
+      if (superActivo) {
+        vista = "superadmin";
+      } else if (vista === "superadmin") {
         vista = "contaduria";
       }
+
+      if (!superActivo) {
+        montarContaduriaEn("local");
+      }
+
       ["comanda", "corte", "analitica", "contaduria", "superadmin"].forEach(v => {
         document.getElementById(`vista-${v}`).classList.toggle("hidden", v !== vista);
         const btn = document.getElementById(`btn-tab-${v}`);
         if (!btn) return;
-        const hiddenClass = ((v === "contaduria" && !adminActivo) || (v === "superadmin" && !superActivo)) ? " hidden" : "";
+        const hiddenClass = (superActivo
+          ? (v !== "superadmin" ? " hidden" : "")
+          : ((v === "contaduria" && !adminActivo) || v === "superadmin" ? " hidden" : ""));
         btn.className = (v === vista
           ? "flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-brand-accent text-slate-900 transition"
           : "flex-1 py-1.5 px-2 text-xs font-bold rounded-lg text-center truncate bg-slate-800 text-slate-300 transition") + hiddenClass;
