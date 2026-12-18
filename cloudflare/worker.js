@@ -341,7 +341,441 @@ async function handleSuperAdminAction(payload, env) {
     return jsonResponse({ ok: true });
   }
 
+  // Remote per-tenant analytics, live closeout inspection/override, and accounting mutations (zero device tokens consumed)
+  if (action === "superadmin_get_dashboard") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    try {
+      const data = await fetchDatabricksGoldJson(env, tenant.tenant_id);
+      return jsonResponse({
+        ok: true,
+        tenant_id: tenant.tenant_id,
+        has_gold: true,
+        data
+      });
+    } catch (err) {
+      return jsonResponse({
+        ok: true,
+        tenant_id: tenant.tenant_id,
+        has_gold: false,
+        data: null,
+        warning: err.message
+      });
+    }
+  }
+
+  if (action === "superadmin_get_cierre") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const fechaParam = String(payload.fecha || "").trim();
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(fechaParam) ? fechaParam : getFallbackFechaCDMX();
+
+    const [ordersRes, expensesRes, tablesRes] = await Promise.all([
+      env.DB.prepare(`
+        SELECT orden_id, fecha_operativa, order_json, origin_device_id, origin_device_alias,
+               databricks_synced, deleted, updated_at
+        FROM daily_orders
+        WHERE tenant_id = ? AND fecha_operativa = ?
+      `).bind(tenant.tenant_id, fecha).all(),
+      env.DB.prepare(`
+        SELECT gasto_id, fecha_operativa, concepto, monto, creado_en,
+               origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+        FROM daily_expenses
+        WHERE tenant_id = ? AND fecha_operativa = ?
+      `).bind(tenant.tenant_id, fecha).all(),
+      env.DB.prepare(`
+        SELECT mesa_id, version, status, comensales, items_json, fecha_apertura, hora_apertura_corta,
+               updated_by_device_id, updated_by_alias, updated_at
+        FROM active_tables
+        WHERE tenant_id = ?
+      `).bind(tenant.tenant_id).all()
+    ]);
+
+    const orders = [];
+    const deletedOrderIds = [];
+    for (const r of (ordersRes.results || [])) {
+      if (Number(r.deleted) === 1) deletedOrderIds.push(r.orden_id);
+      else orders.push(formatDailyOrderRow(r));
+    }
+
+    const expenses = [];
+    const deletedExpenseIds = [];
+    for (const r of (expensesRes.results || [])) {
+      if (Number(r.deleted) === 1) deletedExpenseIds.push(r.gasto_id);
+      else expenses.push(formatDailyExpenseRow(r));
+    }
+
+    const tables = (tablesRes.results || []).map(formatTableRow);
+
+    return jsonResponse({
+      ok: true,
+      tenant_id: tenant.tenant_id,
+      fecha,
+      orders,
+      expenses,
+      deleted_order_ids: deletedOrderIds,
+      deleted_expense_ids: deletedExpenseIds,
+      tables
+    });
+  }
+
+  if (action === "superadmin_upsert_order") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const orderIn = payload.order;
+    if (!orderIn || typeof orderIn !== "object") {
+      return jsonResponse({ ok: false, error: "Objeto order es obligatorio." }, 400);
+    }
+
+    const isoNow = getFallbackIsoCDMX();
+    const fechaOp = /^\d{4}-\d{2}-\d{2}$/.test(String(orderIn.fecha_operativa || "").trim())
+      ? String(orderIn.fecha_operativa).trim()
+      : getFallbackFechaCDMX();
+    const ordenId = String(orderIn.orden_id || `ord_${Date.now()}_superadmin`).trim();
+    const productos = Array.isArray(orderIn.productos) ? orderIn.productos : [];
+    const totalNum = Number(orderIn.total);
+    if (Number.isNaN(totalNum) || totalNum < 0) {
+      return jsonResponse({ ok: false, error: "Total de orden inválido." }, 400);
+    }
+
+    const comensales = Math.max(1, Number(orderIn.comensales) || 1);
+    const recibido = Number.isNaN(Number(orderIn.efectivo_recibido)) ? totalNum : Number(orderIn.efectivo_recibido);
+    const cambio = Math.max(0, recibido - totalNum);
+    const horaCierre = String(orderIn.hora_cierre_cdmx || isoNow.slice(11, 16)).trim();
+    const horaApertura = String(orderIn.hora_apertura_cdmx || horaCierre).trim();
+    const originId = String(orderIn.origin_device_id || "superadmin");
+    const originAlias = String(orderIn.origin_device_alias || "Super-Admin").slice(0, 60);
+
+    const cleanOrder = {
+      ...orderIn,
+      orden_id: ordenId,
+      fecha_operativa: fechaOp,
+      hora_apertura_cdmx: horaApertura,
+      hora_cierre_cdmx: horaCierre,
+      fecha_apertura: orderIn.fecha_apertura || `${fechaOp}T${horaApertura}:00-06:00`,
+      fecha_cierre: orderIn.fecha_cierre || `${fechaOp}T${horaCierre}:00-06:00`,
+      mesa: String(orderIn.mesa || "Mesa 1").trim(),
+      comensales,
+      total: totalNum,
+      efectivo_recibido: recibido,
+      cambio_entregado: cambio,
+      productos,
+      device_metadata: orderIn.device_metadata || { device_id: originId, device_alias: originAlias },
+      origin_device_id: originId,
+      origin_device_alias: originAlias,
+      edited_by_superadmin: true
+    };
+
+    const batchId = `sa_ord_${fechaOp}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+    const closeoutPayload = {
+      tenant_id: tenant.tenant_id,
+      tipo_local: tenant.tipo_local,
+      batch_id: batchId,
+      fecha_operativa_corte: fechaOp,
+      enviado_en: isoNow,
+      zona_horaria: "America/Mexico_City (UTC-06:00)",
+      origen_dispositivo: { device_id: "superadmin", device_alias: "Super-Admin Remoto" },
+      limpieza_registros: {
+        ejecutar_borrado: false,
+        ordenes_canceladas: [],
+        detalle_cancelaciones: []
+      },
+      resumen_lote: {
+        cantidad_ordenes_nuevas: 1,
+        cantidad_ordenes_canceladas: 0,
+        suma_total_pesos: totalNum,
+        suma_comensales: comensales
+      },
+      ordenes: [cleanOrder]
+    };
+
+    const written = await writeDatabricksVolumeJson(env, "raw_cierres", tenant.tenant_id, `${batchId}.json`, closeoutPayload);
+
+    await env.DB.prepare(`
+      INSERT INTO daily_orders (
+        tenant_id, orden_id, fecha_operativa, order_json,
+        origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, datetime('now'))
+      ON CONFLICT(tenant_id, orden_id) DO UPDATE SET
+        order_json = excluded.order_json,
+        fecha_operativa = excluded.fecha_operativa,
+        databricks_synced = 1,
+        deleted = 0,
+        updated_at = datetime('now')
+    `).bind(tenant.tenant_id, ordenId, fechaOp, JSON.stringify(cleanOrder), originId, originAlias).run();
+
+    await pruneOldDailyRecords(env, tenant.tenant_id);
+    return jsonResponse({ ok: true, orden_id: ordenId, order: cleanOrder, file: written });
+  }
+
+  if (action === "superadmin_delete_order") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const ordenId = String(payload.orden_id || "").trim();
+    if (!ordenId) return jsonResponse({ ok: false, error: "orden_id es obligatorio." }, 400);
+
+    const isoNow = getFallbackIsoCDMX();
+    const fechaOp = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.fecha_operativa || "").trim())
+      ? String(payload.fecha_operativa).trim()
+      : getFallbackFechaCDMX();
+    const batchId = `sa_canc_${fechaOp}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+
+    const cancelPayload = {
+      tenant_id: tenant.tenant_id,
+      tipo_local: tenant.tipo_local,
+      batch_id: batchId,
+      fecha_operativa_corte: fechaOp,
+      enviado_en: isoNow,
+      zona_horaria: "America/Mexico_City (UTC-06:00)",
+      origen_dispositivo: { device_id: "superadmin", device_alias: "Super-Admin Remoto" },
+      limpieza_registros: {
+        ejecutar_borrado: true,
+        ordenes_canceladas: [ordenId],
+        detalle_cancelaciones: [{
+          orden_id: ordenId,
+          fecha_operativa: fechaOp,
+          mesa: String(payload.mesa || "Remoto"),
+          monto_cancelado: Number(payload.monto_cancelado) || 0,
+          cancelado_en: isoNow
+        }]
+      },
+      resumen_lote: {
+        cantidad_ordenes_nuevas: 0,
+        cantidad_ordenes_canceladas: 1,
+        suma_total_pesos: 0,
+        suma_comensales: 0
+      },
+      ordenes: []
+    };
+
+    const written = await writeDatabricksVolumeJson(env, "raw_cierres", tenant.tenant_id, `${batchId}.json`, cancelPayload);
+
+    await env.DB.prepare(`
+      INSERT INTO daily_orders (
+        tenant_id, orden_id, fecha_operativa, order_json,
+        origin_device_id, origin_device_alias, databricks_synced, deleted, deleted_by_device_id, updated_at
+      ) VALUES (?, ?, ?, '{}', 'superadmin', 'Super-Admin', 1, 1, 'superadmin', datetime('now'))
+      ON CONFLICT(tenant_id, orden_id) DO UPDATE SET
+        deleted = 1,
+        databricks_synced = 1,
+        deleted_by_device_id = 'superadmin',
+        updated_at = datetime('now')
+    `).bind(tenant.tenant_id, ordenId, fechaOp).run();
+
+    return jsonResponse({ ok: true, orden_id: ordenId, file: written });
+  }
+
+  if (action === "superadmin_upsert_expense") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const exp = payload.expense || {};
+    const concepto = String(exp.concepto || "").trim();
+    const conceptoNorm = normalizeConcept(concepto);
+    const monto = Number(exp.monto);
+    const fechaOp = /^\d{4}-\d{2}-\d{2}$/.test(String(exp.fecha_operativa || "").trim())
+      ? String(exp.fecha_operativa).trim()
+      : getFallbackFechaCDMX();
+
+    if (!conceptoNorm || Number.isNaN(monto) || monto <= 0) {
+      return jsonResponse({ ok: false, error: "Concepto y monto válidos son obligatorios." }, 400);
+    }
+
+    if (!payload.allow_duplicate) {
+      const dup = await env.DB.prepare(`
+        SELECT gasto_id, fecha_operativa, concepto, monto, creado_en,
+               origin_device_id, origin_device_alias, databricks_synced, updated_at
+        FROM daily_expenses
+        WHERE tenant_id = ? AND fecha_operativa = ? AND deleted = 0
+          AND concepto_norm = ? AND ABS(monto - ?) < 0.005
+          AND updated_at >= datetime('now', '-120 seconds')
+        ORDER BY updated_at DESC
+        LIMIT 1
+      `).bind(tenant.tenant_id, fechaOp, conceptoNorm, monto).first();
+
+      if (dup) {
+        return jsonResponse({
+          ok: false,
+          duplicate_warning: true,
+          error: `Posible salida duplicada: "${dup.concepto}" ($${Number(dup.monto).toFixed(2)}) ya fue registrada por ${dup.origin_device_alias || "otro dispositivo"} hace menos de 2 minutos.`,
+          existing_expense: formatDailyExpenseRow(dup)
+        }, 409);
+      }
+    }
+
+    const isoNow = getFallbackIsoCDMX();
+    const gastoId = String(exp.gasto_id || `gasto_${Date.now()}_superadmin`).trim();
+    const creadoEn = String(exp.creado_en || isoNow);
+    const gastoObj = {
+      gasto_id: gastoId,
+      fecha_operativa: fechaOp,
+      concepto,
+      monto,
+      creado_en: creadoEn,
+      origin_device_id: "superadmin",
+      origin_device_alias: "Super-Admin"
+    };
+
+    const eventId = `cont_gastos_dia_${fechaOp}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+    const accPayload = {
+      action: "save_accounting",
+      tenant_id: tenant.tenant_id,
+      tipo_local: tenant.tipo_local,
+      event_id: eventId,
+      tipo_evento: "GASTOS_DIA",
+      fecha_operativa: fechaOp,
+      enviado_en: isoNow,
+      origen_dispositivo: { device_id: "superadmin", device_alias: "Super-Admin Remoto" },
+      gastos_dia: [gastoObj],
+      gastos_dia_eliminados: [],
+      gastos_fijos: null,
+      inversion_insumos: null
+    };
+
+    const written = await writeDatabricksVolumeJson(env, "raw_contaduria", tenant.tenant_id, `${eventId}.json`, accPayload);
+
+    await env.DB.prepare(`
+      INSERT INTO daily_expenses (
+        tenant_id, gasto_id, fecha_operativa, concepto, concepto_norm, monto, creado_en,
+        origin_device_id, origin_device_alias, databricks_synced, deleted, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'superadmin', 'Super-Admin', 1, 0, datetime('now'))
+      ON CONFLICT(tenant_id, gasto_id) DO UPDATE SET
+        concepto = excluded.concepto,
+        concepto_norm = excluded.concepto_norm,
+        monto = excluded.monto,
+        databricks_synced = 1,
+        deleted = 0,
+        updated_at = datetime('now')
+    `).bind(tenant.tenant_id, gastoId, fechaOp, concepto, conceptoNorm, monto, creadoEn).run();
+
+    await pruneOldDailyRecords(env, tenant.tenant_id);
+    return jsonResponse({ ok: true, expense: { ...gastoObj, databricks_synced: 1 }, file: written });
+  }
+
+  if (action === "superadmin_delete_expense") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const gastoId = String(payload.gasto_id || "").trim();
+    if (!gastoId) return jsonResponse({ ok: false, error: "gasto_id es obligatorio." }, 400);
+
+    const isoNow = getFallbackIsoCDMX();
+    const fechaOp = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.fecha_operativa || "").trim())
+      ? String(payload.fecha_operativa).trim()
+      : getFallbackFechaCDMX();
+    const eventId = `cont_gastos_dia_del_${fechaOp}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+
+    const accPayload = {
+      action: "save_accounting",
+      tenant_id: tenant.tenant_id,
+      tipo_local: tenant.tipo_local,
+      event_id: eventId,
+      tipo_evento: "GASTOS_DIA",
+      fecha_operativa: fechaOp,
+      enviado_en: isoNow,
+      origen_dispositivo: { device_id: "superadmin", device_alias: "Super-Admin Remoto" },
+      gastos_dia: [],
+      gastos_dia_eliminados: [gastoId],
+      gastos_fijos: null,
+      inversion_insumos: null
+    };
+
+    const written = await writeDatabricksVolumeJson(env, "raw_contaduria", tenant.tenant_id, `${eventId}.json`, accPayload);
+
+    await env.DB.prepare(`
+      INSERT INTO daily_expenses (
+        tenant_id, gasto_id, fecha_operativa, concepto, concepto_norm, monto, creado_en,
+        origin_device_id, origin_device_alias, databricks_synced, deleted, deleted_by_device_id, updated_at
+      ) VALUES (?, ?, ?, '', '', 0, '', 'superadmin', 'Super-Admin', 1, 1, 'superadmin', datetime('now'))
+      ON CONFLICT(tenant_id, gasto_id) DO UPDATE SET
+        deleted = 1,
+        databricks_synced = 1,
+        deleted_by_device_id = 'superadmin',
+        updated_at = datetime('now')
+    `).bind(tenant.tenant_id, gastoId, fechaOp).run();
+
+    return jsonResponse({ ok: true, gasto_id: gastoId, file: written });
+  }
+
+  if (action === "superadmin_save_accounting") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const tipoEvento = String(payload.tipo_evento || "").trim().toUpperCase();
+    if (tipoEvento !== "GASTOS_FIJOS" && tipoEvento !== "INVERSION_INSUMOS") {
+      return jsonResponse({ ok: false, error: "tipo_evento contable no soportado." }, 400);
+    }
+
+    const isoNow = getFallbackIsoCDMX();
+    const fechaOp = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.fecha_operativa || "").trim())
+      ? String(payload.fecha_operativa).trim()
+      : getFallbackFechaCDMX();
+    const eventId = `cont_${tipoEvento.toLowerCase()}_${fechaOp}_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+
+    const accPayload = {
+      action: "save_accounting",
+      tenant_id: tenant.tenant_id,
+      tipo_local: tenant.tipo_local,
+      event_id: eventId,
+      tipo_evento: tipoEvento,
+      fecha_operativa: fechaOp,
+      enviado_en: isoNow,
+      origen_dispositivo: { device_id: "superadmin", device_alias: "Super-Admin Remoto" },
+      gastos_dia: null,
+      gastos_dia_eliminados: null,
+      gastos_fijos: tipoEvento === "GASTOS_FIJOS" ? (payload.gastos_fijos || null) : null,
+      inversion_insumos: tipoEvento === "INVERSION_INSUMOS" ? (payload.inversion_insumos || null) : null
+    };
+
+    const written = await writeDatabricksVolumeJson(env, "raw_contaduria", tenant.tenant_id, `${eventId}.json`, accPayload);
+    return jsonResponse({ ok: true, file: written, tenant_id: tenant.tenant_id, enviado_en: isoNow });
+  }
+
+  if (action === "superadmin_clear_table") {
+    const tenant = await requireValidTenant(env, payload.tenant_id);
+    if (!tenant) return jsonResponse({ ok: false, error: "Local no encontrado." }, 404);
+
+    const mesaId = String(payload.mesa_id || "").trim();
+    if (!mesaId) return jsonResponse({ ok: false, error: "mesa_id es obligatorio." }, 400);
+
+    await env.DB.prepare(`
+      UPDATE active_tables
+      SET version = version + 1,
+          status = 'libre',
+          comensales = 1,
+          items_json = '{}',
+          fecha_apertura = NULL,
+          hora_apertura_corta = NULL,
+          updated_by_device_id = 'superadmin',
+          updated_by_alias = 'Super-Admin',
+          updated_at = datetime('now')
+      WHERE tenant_id = ? AND mesa_id = ?
+    `).bind(tenant.tenant_id, mesaId).run();
+
+    return jsonResponse({ ok: true, mesa_id: mesaId });
+  }
+
   return jsonResponse({ ok: false, error: "Acción de Super-Admin no soportada." }, 400);
+}
+
+async function requireValidTenant(env, rawTenantId) {
+  const tenantId = sanitizeFileSegment(String(rawTenantId || "").trim().toLowerCase(), "");
+  if (!tenantId) return null;
+  return await env.DB.prepare(`
+    SELECT tenant_id, nombre, tipo_local, activo, config_version
+    FROM tenants
+    WHERE tenant_id = ?
+    LIMIT 1
+  `).bind(tenantId).first();
+}
+
+function getFallbackIsoCDMX() {
+  const d = new Date(Date.now() - 6 * 3600000);
+  return `${d.toISOString().slice(0, 19)}-06:00`;
 }
 
 function formatTableRow(row) {
@@ -914,20 +1348,25 @@ export default {
           return await handleSuperAdminAction(payload, env);
         }
 
-        const auth = await autenticarDispositivo(request, env);
-        if (!auth) {
-          return jsonResponse({ ok: false, error: "Dispositivo no activado o token revocado." }, 401);
-        }
-
+        // Allow Super-Admin authentication without consuming a stall device activation token
         if (payload.action === "verify_admin") {
           const pwd = String(payload.password || "");
           if (Boolean(env.SUPER_ADMIN_KEY) && pwd === env.SUPER_ADMIN_KEY) {
             return jsonResponse({ ok: true, role: "superadmin", super_admin_key: env.SUPER_ADMIN_KEY });
           }
+          const auth = await autenticarDispositivo(request, env);
+          if (!auth) {
+            return jsonResponse({ ok: false, error: "Contraseña incorrecta o dispositivo no activado." }, 401);
+          }
           if (Boolean(auth.admin_pin) && pwd === auth.admin_pin) {
             return jsonResponse({ ok: true, role: "local_admin" });
           }
           return jsonResponse({ ok: false, error: "Contraseña o PIN incorrecto." }, 401);
+        }
+
+        const auth = await autenticarDispositivo(request, env);
+        if (!auth) {
+          return jsonResponse({ ok: false, error: "Dispositivo no activado o token revocado." }, 401);
         }
 
         if (payload.action === "sync_table_state") {

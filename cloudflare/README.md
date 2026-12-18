@@ -9,7 +9,7 @@ This directory contains the serverless edge gateway that powers product activati
 - `wrangler.example.toml`: Optional Wrangler CLI template (copy to git-ignored `wrangler.toml` if using the CLI).
 
 ## Free-Tier Capacity Strategy
-- **Workers**: 100,000 requests/day. Foreground-only adaptive polling (10s interval limited to whichever operational tab is active—`Mesas` or `Cierre Hoy`) keeps 10 stalls x 3 devices safely under quota.
+- **Workers**: 100,000 requests/day. Foreground-only adaptive polling (10s interval limited to whichever operational tab is active—`Mesas` or `Cierre Hoy`) keeps 10 stalls x 3 devices safely under quota. Zero-token Super-Admin operations (`superadmin_*`) authenticate directly via `X-Super-Admin-Key` without consuming stall device slots.
 - **D1 SQLite**: 5,000,000 rows read/day and 100,000 rows written/day. Device `last_seen_at` updates are throttled to once every 5 minutes per terminal, and synced `daily_orders` / `daily_expenses` older than 2 days are lazily pruned after Databricks ingestion.
 
 ## Deployment Steps (Cloudflare Web Dashboard)
