@@ -1,15 +1,3 @@
-# Local Cloudflare Wrangler config, secrets, and private SQL seeds
-.dev.vars
-.env
-.env.*
-.wrangler/
-cloudflare/.dev.vars
-cloudflare/.wrangler/
-cloudflare/wrangler.toml
-cloudflare/wrangler.local.toml
-cloudflare/*.local.sql
-
-# Dependencies and OS artifacts
-node_modules/
+.ipynb_checkpoints/
 .DS_Store
 Thumbs.db
