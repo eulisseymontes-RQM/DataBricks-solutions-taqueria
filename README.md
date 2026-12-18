@@ -17,17 +17,11 @@ What started as a custom system for my uncle's taqueria (**Carnitas El Jarocho**
 ```text
 DataBricks-solutions-taqueria/
 ├── Pipeline_Medallion_El_Jarocho.ipynb   # Multi-tenant Databricks Medallion pipeline (Python, PySpark, SQL)
-├── index.html                            # Compiled offline-first POS, Analytics & Accounting web client
-├── sw.js                                 # Root-scoped Service Worker for offline PWA caching
-├── pwa/
-│   ├── manifest.json                     # Web App Manifest
-│   └── icon.png                          # Application launcher icon
-├── .gitattributes                        # Language-detection rules for static web assets
 ├── .gitignore                            # Local notebook and OS exclusions
 └── README.md                             # Analytical pipeline and architecture documentation
 ```
 
-> The compiled web client (`index.html`) connects to an external serverless edge gateway and is published via an external build pipeline. For the profile-wide publishing architecture, see [how-this-profile-works-](https://github.com/eulisseymontes-RQM/how-this-profile-works-).
+> The compiled offline-capable web client is published separately to the `gh-pages` branch for GitHub Pages and connects to an external serverless edge gateway. For the profile-wide publishing architecture, see [how-this-profile-works-](https://github.com/eulisseymontes-RQM/how-this-profile-works-).
 
 ---
 
@@ -76,6 +70,6 @@ The analytical lakehouse runs in Unity Catalog (`pos_lakehouse.core`) across fou
 
 ---
 
-## Operational Web Client (`index.html`, `sw.js`, `pwa/`)
+## Operational Web Client (`gh-pages`)
 
-The compiled offline-first PWA consumes the Gold serving endpoints and edge state APIs for order capture, real-time floor concurrency, on-demand analytics charts, and three-tab fixed/variable expense accounting (`Gastos del Día`, `Gastos Fijos`, `Insumos`).
+The compiled offline-first PWA served from `gh-pages` consumes the Gold serving endpoints and edge state APIs for order capture, real-time floor concurrency, on-demand analytics charts, and three-tab fixed/variable expense accounting (`Gastos del Día`, `Gastos Fijos`, `Insumos`).
