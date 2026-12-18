@@ -2,36 +2,32 @@
 
 ## Motivation & Vision
 
-I am an Actuarial Science student specializing in Data Science—focused on mathematical statistics, data analysis, and feature engineering. Rather than filling my GitHub portfolio with isolated toy datasets, I wanted to build a real-world data system from raw operational capture all the way to analytical business intelligence and financial control.
+I am an Actuarial Science student specializing in Data Science—focused on mathematical statistics, data analysis, and feature engineering using Python and SQL. Rather than filling my GitHub portfolio with isolated toy datasets, I built an end-to-end production data system from operational capture through analytical business intelligence and financial control.
 
-What started as a custom system for my uncle's taqueria (**Carnitas El Jarocho**) has evolved into a **multi-tenant food-stall platform** where each stall operates as an isolated instance (`tenant_id`, `tipo_local`) backed by **Cloudflare Workers + D1** at the edge and a unified **Databricks Medallion Lakehouse** (`Bronze -> Silver -> Gold`) in Unity Catalog (`pos_lakehouse.core`):
+What started as a custom system for my uncle's taqueria (**Carnitas El Jarocho**) has evolved into a **multi-tenant food-stall lakehouse** where each stall operates as an isolated instance (`tenant_id`, `tipo_local`), pairing an external serverless edge gateway with a unified **Databricks Medallion Lakehouse** (`Bronze -> Silver -> Gold`) in Unity Catalog (`pos_lakehouse.core`):
 
-- **Multi-Tenant Access Control & Remote Configuration**: Every terminal must activate with a stall-specific product activation code capped by active device slots (e.g., max 3 terminals per stall). Remote catalogs, prices, customization options, and floor layouts are stored in Cloudflare D1 and pushed live to activated devices via a two-tier Admin/Super-Admin console.
-- **Real-Time Edge Table Concurrency**: Open dining tables and takeout slots synchronize directly through Cloudflare D1 using foreground adaptive polling and atomic optimistic `version` locking—preventing two devices from overwriting each other or opening the same table twice while bypassing Databricks compute latency for live floor operations.
-- **Resilient Event-Driven Ingestion**: Closed orders, cancellations, and accounting events flow through a persistent IndexedDB outbox with exponential backoff and lifecycle hooks (`online`, `visibilitychange`, `pagehide`), landing as tenant-isolated JSON documents in Unity Catalog Volumes.
-- **Liquid-Clustered Medallion Lakehouse & Lossless Backfill**: All historical JSON archives from `/Volumes/jarocho/jarochotacos/*` are seamlessly backfilled read-only into `pos_lakehouse.core` (`tenant_id = 'el_jarocho'`), clustered by `(tenant_id, fecha_operativa)`, and materialized incrementally into per-tenant Gold serving files (`/Volumes/pos_lakehouse/core/gold/tenants/{tenant_id}/tablero_app.json`).
+- **Multi-Tenant Data Isolation & Remote Configuration**: Terminal activations, per-stall catalogs, pricing, and floor layouts are isolated per `tenant_id` and synced to activated devices.
+- **Event-Driven Operational Ingestion**: Closed orders, cancellations, and accounting movements land as tenant-isolated JSON documents in Unity Catalog Volumes (`raw_cierres`, `raw_contaduria`) with idempotent keys and deduplication.
+- **Liquid-Clustered Medallion Lakehouse & Lossless Backfill**: Historical JSON archives from `/Volumes/jarocho/jarochotacos/*` are backfilled read-only into `pos_lakehouse.core` (`tenant_id = 'el_jarocho'`), clustered by `(tenant_id, fecha_operativa)`, and materialized incrementally into per-tenant Gold serving files (`/Volumes/pos_lakehouse/core/gold/tenants/{tenant_id}/tablero_app.json`).
 
 ---
 
-## Repository Structure (`develop` branch)
+## Repository Structure (`main` branch)
 
 ```text
 DataBricks-solutions-taqueria/
-├── .gitignore                            # Ignores local Wrangler config, secret files, and private SQL seeds
-├── Pipeline_Medallion_El_Jarocho.ipynb   # Multi-tenant Databricks Medallion pipeline (Auto Loader, Delta Lake, Liquid Clustering)
-├── cloudflare/
-│   ├── schema.sql                        # Cloudflare D1 SQLite schema DDL (tables and indexes only)
-│   ├── seed.example.sql                  # Placeholder seed template for initial tenant configuration
-│   ├── worker.js                         # Edge gateway (device activation, Bearer auth, remote config, table locking, Databricks proxy)
-│   ├── wrangler.example.toml             # Optional Wrangler CLI configuration template
-│   └── README.md                         # Cloudflare D1 & Worker setup guide
-├── index.html                            # Offline-first multi-tenant POS, Real-Time Floor Map, Analytics & Accounting PWA
-├── sw.js                                 # Root-scoped Service Worker (same-origin GET cache, bypasses POST & API calls)
+├── Pipeline_Medallion_El_Jarocho.ipynb   # Multi-tenant Databricks Medallion pipeline (Python, PySpark, SQL)
+├── index.html                            # Compiled offline-first POS, Analytics & Accounting web client
+├── sw.js                                 # Root-scoped Service Worker for offline PWA caching
 ├── pwa/
-│   ├── manifest.json                     # Web App Manifest for installable mobile PWA behavior
+│   ├── manifest.json                     # Web App Manifest
 │   └── icon.png                          # Application launcher icon
-└── README.md                             # Architecture and technical documentation
+├── .gitattributes                        # Language-detection rules for static web assets
+├── .gitignore                            # Local notebook and OS exclusions
+└── README.md                             # Analytical pipeline and architecture documentation
 ```
+
+> The compiled web client (`index.html`) connects to an external serverless edge gateway and is published via an external build pipeline. For the profile-wide publishing architecture, see [how-this-profile-works-](https://github.com/eulisseymontes-RQM/how-this-profile-works-).
 
 ---
 
@@ -39,8 +35,7 @@ DataBricks-solutions-taqueria/
 
 ```mermaid
 flowchart LR
-    A["POS Web App (IndexedDB Outbox + Live Tables)"] -->|"Activation & Table State (D1 Atomic Lock)"| B["Cloudflare Worker + D1"]
-    A -->|"Closeout & Accounting JSON (Bearer Auth)"| B
+    A["POS Web Client (Offline PWA + Outbox)"] -->|"Operational & Accounting JSON"| B["External Edge Gateway"]
     B -->|"Land *.json per tenant_id"| C1["Unity Catalog Volume: raw_cierres/{tenant_id}"]
     B -->|"Land *.json per tenant_id"| C2["Unity Catalog Volume: raw_contaduria/{tenant_id}"]
     C0["Legacy El Jarocho Volumes (Read-Only Backfill)"] -->|"Auto Loader (tenant_id='el_jarocho')"| D1["Bronze: bronze_cierres_raw / bronze_contaduria_raw"]
@@ -49,22 +44,20 @@ flowchart LR
     D1 -->|"PySpark / Spark SQL (Liquid Clustered)"| E["Silver: Deduplicated Multi-Tenant Facts"]
     E -->|"Aggregations & Cross-Stall Metrics"| F["Gold: 10 Multi-Tenant Delta Tables"]
     F -->|"Incremental Export"| G["Volume: gold/tenants/{tenant_id}/tablero_app.json"]
-    G -->|"HTTPS GET (Authenticated)"| B
-    B -->|"Analytics, Accounting & Remote Config"| A
+    G -->|"Authenticated Serving"| B
+    B -->|"Analytics & Accounting KPIs"| A
 ```
 
 ---
 
-## Detailed Breakdown of Repository Components
-
-### 1. Databricks Medallion Pipeline (`Pipeline_Medallion_El_Jarocho.ipynb`)
+## Databricks Medallion Pipeline (`Pipeline_Medallion_El_Jarocho.ipynb`)
 
 The analytical lakehouse runs in Unity Catalog (`pos_lakehouse.core`) across four managed volumes (`raw_cierres`, `raw_contaduria`, `metadata`, `gold`):
 
 - **Block 0 — Infrastructure & Controlled Replay**:
-  Provisions `pos_lakehouse.core`, managed volumes, and checkpoints. Includes `MIGRAR_HISTORICO_JAROCHO = True` (read-only historical ingestion from legacy `/Volumes/jarocho/jarochotacos/*`) and `EJECUTAR_RESET_COMPLETO = False` (drops Delta tables and clears checkpoints without touching Volume files).
+  Provisions `pos_lakehouse.core`, managed volumes, and checkpoints. Includes `MIGRAR_HISTORICO_JAROCHO = True` (read-only historical ingestion from `/Volumes/jarocho/jarochotacos/*`) and `EJECUTAR_RESET_COMPLETO = False` (drops Delta tables and clears checkpoints without deleting Volume files).
 - **Block 1 — Multi-Tenant Bronze Layer (`bronze_cierres_raw`, `bronze_contaduria_raw`)**:
-  Uses **Databricks Auto Loader (`cloudFiles`)** with `recursiveFileLookup=true`, explicit `StructType` schemas (supporting both legacy and modular 3-tab fixed expenses), Liquid Clustering `CLUSTER BY (tenant_id, ingestado_en_servidor)`, and per-run affected-tenant tracking.
+  Uses **Databricks Auto Loader (`cloudFiles`)** with `recursiveFileLookup=true`, explicit `StructType` schemas, Liquid Clustering `CLUSTER BY (tenant_id, ingestado_en_servidor)`, and per-run affected-tenant tracking.
 - **Block 2 — Multi-Tenant Silver Layer**:
   Deduplicates orders, cancellations, daily expenses, fixed expenses, and weekly supply lists strictly per `(tenant_id, entity_id)` with Liquid Clustering `(tenant_id, fecha_operativa)`. Normalizes base SKUs, meat cuts (`silver_ordenes_carnes_detalle`), soft-drink flavors, Mexican *Quincena* payday segments, and unified JSON arrays (`rentas_json`, `sueldos_json`, `suscripciones_json`) in `silver_gastos_fijos_actuales`.
 - **Block 3 — Gold Layer (10 Multi-Tenant Delta Tables)**:
@@ -81,13 +74,8 @@ The analytical lakehouse runs in Unity Catalog (`pos_lakehouse.core`) across fou
 - **Block 4 — Incremental Per-Tenant Gold Serving Export**:
   Exports `/Volumes/pos_lakehouse/core/gold/tenants/{tenant_id}/tablero_app.json` **only for tenants with new Bronze records** (or missing JSON files), mirroring `el_jarocho` to the legacy Gold path when present.
 
-### 2. Cloudflare Edge Gateway & D1 (`cloudflare/`)
+---
 
-Provides low-latency multi-tenant orchestration within the **Cloudflare Free Tier**:
-- **Product Activation & Device Capping**: Validates activation codes against per-stall device caps (`max_dispositivos`, e.g. 3 terminals), issues device Bearer tokens, and throttles `last_seen_at` D1 writes to once every 5 minutes per terminal.
-- **Two-Tier Admin Auth & Zero-Token Remote Console (V1.1)**: Separates Local Stall Admin (`admin_pin` for Contaduría) from Master Super-Admin (`SUPER_ADMIN_KEY`), which authenticates directly without consuming any stall device slot, isolates the UI to an exclusive `🌐 Remoto` workspace, and enables per-tenant remote closeout inspection/order override, active table release, Databricks Gold analytics charts, and full Salidas management (`Gastos del Día`, `Gastos Fijos`, `Insumos`).
-- **Optimistic Real-Time Table & Closeout Sync**: Atomic SQL updates (`WHERE tenant_id = ? AND mesa_id = ? AND version = ?`) return `409 Conflict` with the authoritative server table whenever two terminals collide. Daily closeouts (`daily_orders`) and variable expenses (`daily_expenses`) synchronize in real time across stall terminals using primary-key idempotency, 120-second duplicate expense detection, tombstone deletions, and Worker-side Databricks deduplication so shared closeouts never create duplicate records.
+## Operational Web Client (`index.html`, `sw.js`, `pwa/`)
 
-### 3. Operational POS & PWA (`index.html`, `sw.js`, `pwa/`)
-
-Offline-first mobile PWA (Tailwind CSS, Dexie.js/IndexedDB, Chart.js) featuring high-contrast inputs, collapsible on-demand chart accordions, default tap-to-customize product flows, modular 3-tab fixed expenses (`Rentas`, `Sueldos`, `Suscripciones`), live multi-device table and closeout indicators with duplicate expense protection, and an event-driven background sync outbox.
+The compiled offline-first PWA consumes the Gold serving endpoints and edge state APIs for order capture, real-time floor concurrency, on-demand analytics charts, and three-tab fixed/variable expense accounting (`Gastos del Día`, `Gastos Fijos`, `Insumos`).
