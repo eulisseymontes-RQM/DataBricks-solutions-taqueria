@@ -21,7 +21,7 @@ DataBricks-solutions-taqueria/
 └── README.md                             # Analytical pipeline and architecture documentation
 ```
 
-> The compiled offline-capable web client is published separately to the `gh-pages` branch for GitHub Pages and connects to an external serverless edge gateway. For the profile-wide publishing architecture, see [how-this-profile-works-](https://github.com/eulisseymontes-RQM/how-this-profile-works-).
+> The offline-capable web client and serverless edge gateway are maintained in a separate private monorepo (`pages-priv`) and deployed independently via **Cloudflare Pages** (the legacy `gh-pages` branch is temporarily kept online during migration). For the profile-wide publishing architecture, see [how-this-profile-works-](https://github.com/eulisseymontes-RQM/how-this-profile-works-).
 
 ---
 
@@ -70,6 +70,6 @@ The analytical lakehouse runs in Unity Catalog (`pos_lakehouse.core`) across fou
 
 ---
 
-## Operational Web Client (`gh-pages`)
+## Operational Web Client (Cloudflare Pages)
 
-The compiled offline-first PWA served from `gh-pages` consumes the Gold serving endpoints and edge state APIs for order capture, real-time floor concurrency, on-demand analytics charts, and three-tab fixed/variable expense accounting (`Gastos del Día`, `Gastos Fijos`, `Insumos`).
+The offline-first PWA is hosted independently on **Cloudflare Pages** from the private monorepo and consumes the Gold serving endpoints and edge state APIs for order capture, real-time floor concurrency, on-demand analytics charts, and three-tab fixed/variable expense accounting (`Gastos del Día`, `Gastos Fijos`, `Insumos`).
